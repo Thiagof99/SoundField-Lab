@@ -13,7 +13,7 @@ struct Point {
     double y_m{};
 };
 
-// The request validator will require finite dimensions in (0, 1000] metres.
+// Valid rooms have finite dimensions in (0, 1000] metres.
 struct Room {
     double width_m{};
     double depth_m{};

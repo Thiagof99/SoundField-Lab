@@ -1,39 +1,132 @@
-# SoundField Lab — guided coding project
+# SoundField Lab
 
-An original, educational 2D sound coverage designer for small event spaces. The purpose is to practise modern C++ backend development, Angular/TypeScript frontend development, testing, profiling, CI, and AI-assisted engineering for an audio-industry interview.
+SoundField Lab is an educational 2D sound coverage planner. The C++20 library estimates a free-field level at each cell centre. The local HTTP service exposes that library as JSON. Angular is planned for a later milestone.
 
-This is a project brief, not a finished application. Build one milestone at a time with Codex, review its changes, and explain the decisions yourself.
+These are **estimated relative levels**. The model assumes independent omnidirectional sources, spherical spreading and a one-metre minimum distance. It omits reflections, interference, phase and calibration. Do not use the estimates for safety assessments or professional acoustic predictions.
 
-## Quick start on Linux
+## Build and test on Linux
 
-1. Place this directory under your own projects directory and enter it.
-2. Check your local tools:
-   ```bash
-   git --version
-   codex --version
-   codex login status
-   g++ --version
-   cmake --version
-   node --version
-   npm --version
-   ```
-3. Initialize version control if this is a new project:
-   ```bash
-   git init
-   git add README.md AGENTS.md docs
-   git commit -m "docs: define SoundField Lab project"
-   ```
-   If Git requests your identity, configure it before committing.
-4. Run `codex` inside this directory. Sign in with ChatGPT if needed.
-5. Read `docs/PROJECT_SPEC.md`, then start with the first prompt in `docs/CODEX_PLAYBOOK.md`. Do not ask Codex to implement the whole application in one turn.
+Run commands from the repository root. The verified toolchain was GCC 15.2, GNU Make 4.4.1, CMake and CTest 4.2.3, and curl 8.18. The project requires CMake 3.20 or newer and a C++20 toolchain with floating-point `std::from_chars`.
 
-## Documents
+```bash
+cmake -S backend -B build -DCMAKE_BUILD_TYPE=Debug -DSOUNDFIELD_BUILD_SERVER=ON -DBUILD_TESTING=ON
+cmake --build build --parallel 1
+ctest --test-dir build --output-on-failure --no-tests=error
+```
 
-- `AGENTS.md`: persistent coding instructions for Codex.
-- `docs/PROJECT_SPEC.md`: architecture, product scope, API, mathematical assumptions, acceptance criteria.
-- `docs/CODEX_PLAYBOOK.md`: milestone prompts, learning exercises and interview preparation.
-- `docs/ENGINEERING_LOG.md`: template for documenting real AI-assisted development evidence.
+For an optimized build use a separate directory.
 
-## Important scope boundary
+```bash
+cmake -S backend -B build/release -DCMAKE_BUILD_TYPE=Release -DSOUNDFIELD_BUILD_SERVER=ON -DBUILD_TESTING=ON
+cmake --build build/release --parallel 1
+ctest --test-dir build/release --output-on-failure --no-tests=error
+```
 
-The application is a learning-oriented approximation, not a calibrated acoustic prediction, safety assessment, or a substitute for professional sound engineering. It is independently designed and does not reproduce a commercial product or interface.
+The standalone tests cover the toolchain, point acoustics, domain validation, coverage and HTTP. The HTTP test starts its own server on an available loopback port and joins its listener on exit. It needs permission to bind local sockets. Leave port 8080 free only for the manual examples below.
+
+### Dependencies and offline builds
+
+The first server-enabled configuration for each build tree downloads [cpp-httplib v0.73.0](https://github.com/yhirose/cpp-httplib/tree/v0.73.0) and [nlohmann/json v3.12.0](https://github.com/nlohmann/json/tree/v3.12.0). Both are MIT-licensed, single-header releases. [HttpDependencies.cmake](backend/cmake/HttpDependencies.cmake) verifies SHA-256 hashes over the downloaded files, uses the build tree's `_deps/` directory and reuses matching headers. No system installation is needed. The downloads require HTTPS access to `raw.githubusercontent.com`.
+
+To work offline with the core library alone, disable the server. This skips the entire HTTP dependency configuration. Set `BUILD_TESTING=ON` to include the four non-HTTP tests.
+
+```bash
+cmake -S backend -B build/offline-core -DCMAKE_BUILD_TYPE=Release -DSOUNDFIELD_BUILD_SERVER=OFF -DBUILD_TESTING=OFF
+cmake --build build/offline-core --parallel 2
+ar t build/offline-core/libsoundfield_core.a
+```
+
+### Sanitizers
+
+On a supported GCC/Linux environment, use a separate Debug build. LeakSanitizer needs permission to inspect the test process.
+
+```bash
+cmake -S backend -B build/sanitized -DCMAKE_BUILD_TYPE=Debug -DSOUNDFIELD_BUILD_SERVER=ON -DBUILD_TESTING=ON \
+  "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all" \
+  -DCMAKE_CXX_FLAGS_DEBUG=-g1
+cmake --build build/sanitized --parallel 1
+ctest --test-dir build/sanitized --output-on-failure --no-tests=error
+```
+
+## Run the local service
+
+```bash
+build/soundfield_server
+```
+
+The process listens on `127.0.0.1:8080`. Stop it with Ctrl+C. To change the port, use `build/soundfield_server --port 8090` and adjust the URLs below. The listener stays on IPv4 loopback. Four worker threads can handle separate connections while each individual calculation stays sequential.
+
+## Exercise the API with curl
+
+Run these examples in another terminal. The `-i` flag shows the status and headers. The `--data` option sends a POST request.
+
+### Health
+
+```bash
+curl -sS -i http://127.0.0.1:8080/api/v1/health
+```
+
+Expect HTTP 200 and `{"status":"ok"}`.
+
+### Calculate an estimated field
+
+```bash
+curl -sS -i http://127.0.0.1:8080/api/v1/coverage \
+  -H 'Content-Type: application/json' \
+  --data '{"room":{"widthM":6,"depthM":2},"columns":3,"rows":2,"sources":[{"id":"main","xM":1,"yM":0.5,"referenceLevelDb":90}]}'
+```
+
+Expect HTTP 200 with model `free-field-incoherent-v1`. Read `valuesDb` from left to right, then top to bottom. For this 3 × 2 grid the estimated minimum is about 77.6955 dB and the maximum is 90 dB.
+
+### Empty room
+
+```bash
+curl -sS -i http://127.0.0.1:8080/api/v1/coverage \
+  -H 'Content-Type: application/json' \
+  --data '{"room":{"widthM":6,"depthM":2},"columns":3,"rows":2,"sources":[]}'
+```
+
+Expect HTTP 200, six `null` samples, and `null` for both `minDb` and `maxDb`. A numerical zero remains a valid estimate.
+
+### Invalid grid
+
+```bash
+curl -sS -i http://127.0.0.1:8080/api/v1/coverage \
+  -H 'Content-Type: application/json' \
+  --data '{"room":{"widthM":6,"depthM":2},"columns":0,"rows":2,"sources":[]}'
+```
+
+Expect HTTP 400 with a structured error.
+
+```json
+{"error":{"code":"INVALID_INPUT","message":"Use 1 to 256 columns and rows with at most 65536 cells."}}
+```
+
+### Unsupported media type
+
+```bash
+curl -sS -i http://127.0.0.1:8080/api/v1/coverage \
+  -H 'Content-Type: text/plain' --data '{}'
+```
+
+Expect HTTP 415. Send `application/json` for coverage. An optional charset parameter is accepted.
+
+### Request limits and errors
+
+Use JSON integer literals from 1 through 256 for `columns` and `rows`. Decimal and exponent forms are rejected for these two fields. The room dimensions must be finite and in (0, 1000] metres. Supply zero to 32 sources with unique nonempty IDs, coordinates in the room including its edges and finite reference levels from 0 through 120 dB. See the [v1 contract](docs/PROJECT_SPEC.md#5-json-api-contract).
+
+| Status | Error code | Meaning |
+|---|---|---|
+| 400 | `INVALID_INPUT` | Malformed JSON, missing or mistyped fields, out-of-range numbers or invalid domain data |
+| 404 | `NOT_FOUND` | Unknown route |
+| 413 | `PAYLOAD_TOO_LARGE` | Body exceeds 64 KiB (65,536 bytes) |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | Missing or unsupported Content-Type for coverage |
+| 500 | `INTERNAL_ERROR` | Unexpected server failure with a generic client message |
+
+## Project documents
+
+- [Engineering review and API decisions](docs/BACKEND_REVIEW.md)
+- [Project specification](docs/PROJECT_SPEC.md)
+- [Engineering conventions](AGENTS.md)
+- [Learning exercises](docs/CODEX_PLAYBOOK.md)
+- [Engineering log](docs/ENGINEERING_LOG.md)

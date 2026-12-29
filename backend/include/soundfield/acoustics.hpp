@@ -8,11 +8,11 @@
 
 namespace soundfield {
 
-// Estimated free-field levels in dB. These functions assume valid inputs.
-// Callers must supply finite receiver and source coordinates inside the same
-// room (edges included) and finite reference levels in [0, 120] dB.
-// The future request validator will also enforce the room bounds, at most
-// 32 sources and unique, nonempty IDs. The calculation ignores IDs.
+// Estimated free-field levels in dB. Supply finite coordinates and reference
+// levels with representable distances and, for nonempty collections, a finite
+// positive sum of intensity ratios. These functions do no input validation.
+// Room boundaries, source IDs, counts and allowed levels are application
+// rules enforced by calculate_coverage before sampling the room.
 
 // Distances below one metre use the one-metre reference level.
 [[nodiscard]] double source_level_at(Point receiver, const Source& source);
