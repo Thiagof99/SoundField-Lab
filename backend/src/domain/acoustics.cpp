@@ -23,10 +23,12 @@ std::optional<double> level_at(Point receiver, std::span<const Source> sources)
 
     double intensity_ratio_sum = 0.0;
     for (const Source& source : sources) {
+        if (!source.enabled) continue;
         const double level_db = source_level_at(receiver, source);
         intensity_ratio_sum += std::pow(10.0, level_db / 10.0);
     }
 
+    if (intensity_ratio_sum == 0) return std::nullopt;
     return 10.0 * std::log10(intensity_ratio_sum);
 }
 

@@ -79,6 +79,24 @@ void successful_requests(httplib::Client& client)
     input = example();
     input["sources"][0]["referenceLevelDb"] = 0;
     const auto quiet = response_json(client.Post(path, input.dump(), media_type), 200);
+    input["environment"]=Json::parse(R"({"mode":"direct","polygon":[],"boundaryLoss":5,"surfaces":[
+        {"kind":"box","a":{"x":2,"y":0},"b":{"x":4,"y":1},"loss":8,"reflection":6,"reflect":false}]})");
+    input["sources"][0]["beam"]=90;
+    const auto field=response_json(client.Post(path,input.dump(),media_type),200);
+    require(field.at("model")=="direct-v1" && field.at("valuesDb")[1].is_null(),"Masked direct field");
+    input["environment"]["mode"]="reflections";
+    require(response_json(client.Post(path,input.dump(),media_type),200).at("model")=="reflections-v1","Reflection mode");
+    input["listener"]={{"x",1.5},{"y",1}};
+    input["sourceIndex"]=0;
+    const auto trace=response_json(client.Post("/api/v1/paths",input.dump(),media_type),200);
+    require(trace.at("direct")==true && !trace.at("bounces").empty(),"Reflection trace");
+    input["sourceIndex"]=-1;
+    check_error(client.Post("/api/v1/paths",input.dump(),media_type),400,"INVALID_INPUT");
+    input["sources"][0]["enabled"]=1;
+    check_error(client.Post(path,input.dump(),media_type),400,"INVALID_INPUT");
+    input["sources"][0]["enabled"]=true;
+    input["environment"]["polygon"]=Json::array({nullptr});
+    check_error(client.Post(path,input.dump(),media_type),400,"INVALID_INPUT");
     require(quiet.at("maxDb") == 0 && quiet.at("minDb") < 0, "Zero and negative values must survive");
 }
 

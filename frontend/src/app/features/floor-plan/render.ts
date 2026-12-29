@@ -3,13 +3,24 @@ import { LayoutValues } from '../layout-editor/layout-form';
 import { Plot, Point, toPixel } from './geometry';
 
 type Context = CanvasRenderingContext2D;
-type Sources = LayoutValues['sources'];
+type Raw = LayoutValues['sources'][number];
+type Sources = (Pick<Raw, 'xM' | 'yM' | 'id' | 'referenceLevelDb'> & Partial<Raw>)[];
 
 export function markers(room: Room, plot: Plot, sources: Sources) {
-  return sources.flatMap(({ xM, yM, id, referenceLevelDb }, index) => {
+  return sources.flatMap(({ xM, yM, id, referenceLevelDb, azimuth, beam, enabled }, index) => {
     if (xM === null || yM === null || xM < 0 || xM > room.widthM || yM < 0 || yM > room.depthM)
       return [];
-    return [{ ...toPixel({ x: xM, y: yM }, room, plot), id, referenceLevelDb, index }];
+    return [
+      {
+        ...toPixel({ x: xM, y: yM }, room, plot),
+        id,
+        referenceLevelDb,
+        azimuth: azimuth ?? 0,
+        beam: beam ?? 360,
+        enabled: enabled ?? true,
+        index,
+      },
+    ];
   });
 }
 
@@ -21,14 +32,17 @@ export function drawRoom(
   grid: boolean,
   stage: boolean,
   stale: boolean,
+  overlay = false,
 ) {
   const { x, y, width, height } = plot;
-  ctx.fillStyle = '#131e2f';
-  ctx.fillRect(x, y, width, height);
-  if (image) {
-    ctx.globalAlpha = stale ? 0.45 : 1;
-    ctx.drawImage(image, x, y, width, height);
-    ctx.globalAlpha = 1;
+  if (!overlay) {
+    ctx.fillStyle = '#131e2f';
+    ctx.fillRect(x, y, width, height);
+    if (image) {
+      ctx.globalAlpha = stale ? 0.45 : 1;
+      ctx.drawImage(image, x, y, width, height);
+      ctx.globalAlpha = 1;
+    }
   }
   ctx.lineWidth = 1;
   ctx.strokeStyle = '#71849e';
@@ -61,8 +75,9 @@ function axis(ctx: Context, plot: Plot, metres: number, horizontal: boolean) {
   ctx.font = '11px system-ui';
   function label(n: number, offset: number) {
     const text = Number(n.toPrecision(4)) + (n === metres ? ' m' : '');
-    if (horizontal) ctx.fillText(text, x + offset, y + height + 20, 43);
-    else ctx.fillText(text, x - 9, y + offset + 4, x - 11);
+    if (horizontal)
+      ctx.fillText(text, x + offset, Math.min(y + height + 20, ctx.canvas.clientHeight - 5), 43);
+    else ctx.fillText(text, Math.max(34, x - 9), y + offset + 4, Math.max(32, x - 11));
   }
   if (length < 42) {
     label(metres, length);
@@ -142,7 +157,13 @@ export function drawMarkers(
       ctx.stroke();
     }
     const name = id.length > 14 ? id.slice(0, 12) + '…' : id;
-    badge(ctx, speaker, (name || '?') + ' · ' + (referenceLevelDb ?? '—') + ' dB', plot, active);
+    badge(
+      ctx,
+      speaker,
+      (name || '?') + ' · ' + (speaker.enabled ? (referenceLevelDb ?? '—') + ' dB' : 'Muted'),
+      plot,
+      active,
+    );
   }
   const { x, y } = listener;
   ctx.beginPath();

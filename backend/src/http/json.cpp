@@ -63,6 +63,36 @@ double measurement(const Json& value)
     return value.get<double>();
 }
 
+Point point(const Json& v)
+{
+    return {measurement(v.at("x")),measurement(v.at("y"))};
+}
+
+Environment environment(const Json& value)
+{
+    Environment env;
+    const auto mode=value.at("mode").get<std::string>();
+    if (mode=="direct") env.mode=Mode::Direct;
+    else if (mode=="reflections") env.mode=Mode::Reflections;
+    else if (mode!="free") throw InvalidInput("Unknown simulation mode.");
+    const auto& polygon=value.at("polygon");
+    const auto& objects=value.at("surfaces");
+    if (!polygon.is_array() || polygon.size()>32 || !objects.is_array() || objects.size()>24)
+        throw InvalidInput("Use arrays of at most 32 room vertices and 24 surfaces.");
+    for (const auto& v:polygon) env.polygon.push_back(point(v));
+    env.boundary_loss_db=measurement(value.at("boundaryLoss"));
+    for (const auto& o:objects) {
+        const auto type=o.at("kind").get<std::string>();
+        Kind kind{};
+        if (type=="box") kind=Kind::Box;
+        else if (type=="column") kind=Kind::Column;
+        else if (type!="wall") throw InvalidInput("Unknown object kind.");
+        env.surfaces.push_back({kind,{point(o.at("a")),point(o.at("b"))},
+            measurement(o.at("loss")),measurement(o.at("reflection")),o.at("reflect").get<bool>()});
+    }
+    return env;
+}
+
 Json nullable(std::optional<double> value)
 {
     return value ? Json(*value) : Json(nullptr);
@@ -70,7 +100,7 @@ Json nullable(std::optional<double> value)
 
 } // namespace
 
-CoverageRequest parse_request(std::string_view body)
+CoverageRequest parse_request(std::string_view body, Target* target)
 {
     // A raw NUL can be interpreted as end-of-input by the JSON lexer.
     if (body.find('\0') != std::string_view::npos) {
@@ -91,11 +121,25 @@ CoverageRequest parse_request(std::string_view body)
         CoverageRequest request;
         request.room = {measurement(room.at("widthM")), measurement(room.at("depthM"))};
         request.grid = {grid_count(input.at("columns")), grid_count(input.at("rows"))};
+        if (input.contains("environment")) request.environment=environment(input.at("environment"));
         request.sources.reserve(sources.size());
         for (const auto& source : sources) {
             request.sources.push_back({source.at("id").get<std::string>(),
                                        {measurement(source.at("xM")), measurement(source.at("yM"))},
                                        measurement(source.at("referenceLevelDb"))});
+            auto& s=request.sources.back();
+            if (source.contains("azimuth")) s.azimuth=measurement(source.at("azimuth"));
+            if (source.contains("beam")) s.beam=measurement(source.at("beam"));
+            if (source.contains("offAxis")) s.off_axis_db=measurement(source.at("offAxis"));
+            if (source.contains("enabled")) s.enabled=source.at("enabled").get<bool>();
+        }
+        if (target) {
+            target->listener=point(input.at("listener"));
+            target->source_index=grid_count(input.at("sourceIndex"));
+            const auto [x,y]=target->listener;
+            if (x<0 || y<0 || x>request.room.width_m || y>request.room.depth_m
+                || target->source_index<0 || static_cast<std::size_t>(target->source_index)>=sources.size())
+                throw InvalidInput("Check the listener and source index.");
         }
         return request;
     } catch (const Json::parse_error&) {
@@ -117,9 +161,17 @@ std::string serialize_result(const CoverageResult& result)
 
     Json output = {{"columns", result.grid.columns}, {"rows", result.grid.rows},
                    {"minDb", nullable(result.min_db)}, {"maxDb", nullable(result.max_db)},
-                   {"model", "free-field-incoherent-v1"}};
+                   {"model", result.mode==Mode::Direct ? "direct-v1" :
+                             result.mode==Mode::Reflections ? "reflections-v1" : "free-field-incoherent-v1"}};
     output["valuesDb"] = std::move(values);
     return output.dump();
+}
+
+std::string serialize_trace(const Trace& trace)
+{
+    Json points=Json::array();
+    for (const auto p:trace.bounces) points.push_back({{"x",p.x_m},{"y",p.y_m}});
+    return Json{{"direct",trace.direct},{"bounces",std::move(points)}}.dump();
 }
 
 std::string serialize_error(std::string_view code, std::string_view message)

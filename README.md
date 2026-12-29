@@ -1,8 +1,37 @@
 # SoundField Lab
 
-SoundField Lab is an educational 2D sound coverage planner. The Angular editor sends room and source settings to a local C++20 HTTP service. The C++ library estimates a free-field level at each cell centre and the editor displays the returned grid and statistics.
+SoundField Lab is an educational 2D sound coverage planner. The Angular editor sends room and source settings to a local C++20 HTTP service. The C++ library estimates a horizontal coverage grid. The editor displays the same results on a 2D canvas, in a numerical table and on a WebGL floor.
 
-These are **estimated relative levels**. The model assumes independent omnidirectional sources, spherical spreading and a one-metre minimum distance. It omits reflections, interference, phase and calibration. Do not use the estimates for safety assessments or professional acoustic predictions.
+These are **estimated relative levels**. The original mode assumes independent omnidirectional sources, spherical spreading and a one-metre minimum distance. Advanced modes add directional patterns, insertion losses and optional first-order reflections. All modes omit phase, interference, diffraction, frequency response and calibration. Do not use the estimates for safety assessments or professional acoustic predictions.
+
+## Milestone 5B workspace
+
+Start with **Projects** and select **Standard hall**, **Reference room**, **Directional pair**, **L-shaped room** or **Reflections**. The project name is editable. Save and restore projects in this browser, or import and export version 1 JSON. The draft is separate from named projects. Browser storage belongs to the current origin. Export important work before clearing site data or changing origin.
+
+- Use the wheel or pinch to zoom. Drag with **Pan**, the middle button or Space. **Fit / reset** restores the view.
+- Choose **Room**, click corners and close the polygon. Enter the enclosing dimensions first. Select vertices or use **Room outline & objects** to edit coordinates, insert vertices, set snapping or return to a rectangle. Walls and boxes need two points. For columns select the centre and a point on the rim.
+- Select an object to edit its properties. Select a speaker to rotate the gold handle, choose dispersion, mute or edit the angle. Select **Direct** to apply direction and losses. **Paths** requests the selected speaker's direct and reflected routes to the listener. Solid objects and exterior samples have no estimated level.
+- **Reference image** accepts local PNG/JPEG. Click two reference points, enter the distance in metres and apply the scale. Use **Image** to reposition, then lock the background. Import turns off the heatmap for tracing. Turn it back on for comparison.
+- **View 3D** loads native WebGL on demand. Drag to orbit, Shift-drag to pan and scroll to zoom. Wall heights are schematic. **Back to 2D** returns to editing. Both views share one horizontal calculation.
+- Undo and redo use Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y outside text controls. Replacing the background asset resets history. Use **Save a copy** before a substantial revision.
+
+### Running with limited RAM
+
+Use the existing dependency installation when valid. Only a fresh checkout or a changed lockfile needs `cd frontend && npm ci`. Run one command at a time from the repository root, with any development servers you control stopped for the builds. Check `free -h` and `swapon --show` first.
+
+```bash
+export NG_BUILD_MAX_WORKERS=1 VITEST_MAX_WORKERS=1 GOMAXPROCS=1
+export NODE_OPTIONS=--max-old-space-size=512
+cmake -S backend -B build -DCMAKE_BUILD_TYPE=Debug -DSOUNDFIELD_BUILD_SERVER=ON -DBUILD_TESTING=ON
+cmake --build build --parallel 1
+ctest --test-dir build --output-on-failure --no-tests=error -j 1
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+Start `build/soundfield_server` and in another terminal run `NG_BUILD_MAX_WORKERS=1 GOMAXPROCS=1 npm --prefix frontend start`. Visit http://127.0.0.1:4200/. Restart an older backend after rebuilding. Keep one dev server and one browser tab open. For complex layouts, start at 80 × 48 with **Automatic calculation** off. A Node heap limit alone cannot bound total system memory.
+
+The existing package lock is unchanged. Angular supplies the editor, RxJS coordinates requests, and the browser supplies IndexedDB, Canvas, image decoding and WebGL. See the [Portuguese implementation guide](docs/MILESTONE_5B_WALKTHROUGH.md) and [extended API](docs/PROJECT_SPEC.md#10-milestone-5b-extension).
 
 ## Build and test on Linux
 
@@ -32,7 +61,7 @@ To work offline with the core library alone, disable the server. This skips the 
 
 ```bash
 cmake -S backend -B build/offline-core -DCMAKE_BUILD_TYPE=Release -DSOUNDFIELD_BUILD_SERVER=OFF -DBUILD_TESTING=OFF
-cmake --build build/offline-core --parallel 2
+cmake --build build/offline-core --parallel 1
 ar t build/offline-core/libsoundfield_core.a
 ```
 

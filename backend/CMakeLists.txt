@@ -14,6 +14,8 @@ endfunction()
 
 add_library(soundfield_core STATIC
     src/domain/acoustics.cpp
+    src/domain/geometry.cpp
+    src/domain/propagation.cpp
     src/domain/validation.cpp
     src/domain/coverage.cpp
 )
@@ -40,7 +42,7 @@ if(BUILD_TESTING)
     soundfield_configure_target(soundfield_smoke_test)
     add_test(NAME backend_smoke COMMAND soundfield_smoke_test)
 
-    foreach(component IN ITEMS acoustics validation coverage)
+    foreach(component IN ITEMS acoustics validation coverage environment)
         set(test_target soundfield_${component}_test)
         add_executable(${test_target} tests/${component}_test.cpp)
         target_link_libraries(${test_target} PRIVATE soundfield_core)

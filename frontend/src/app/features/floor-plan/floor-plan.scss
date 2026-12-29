@@ -212,3 +212,63 @@ strong span {
     display: none;
   }
 }
+
+.tools,
+.controls {
+  gap: 5px;
+  padding: 8px 12px;
+}
+.tools button,
+.controls button {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 0 7px;
+  border-radius: 5px;
+}
+.tools button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #0a1930;
+}
+.tools button:first-child {
+  border: 1px solid #418599;
+  color: var(--accent);
+}
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #c2d4e8;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+.controls > button {
+  background: #202e42;
+}
+.controls .layers {
+  gap: 4px;
+}
+@media (max-width: 560px) {
+  .controls > span {
+    font-size: 11px;
+  }
+}
+
+.coords {
+  min-width: 102px;
+  font-variant-numeric: tabular-nums;
+}
+.layers {
+  flex-wrap: wrap;
+}
+@media (max-width: 580px) {
+  .coords {
+    min-width: 88px;
+  }
+  .controls .layers {
+    gap: 0;
+  }
+  .layers button {
+    padding: 0 4px;
+    gap: 4px;
+  }
+}

@@ -1,0 +1,45 @@
+:host,
+div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+:host {
+  margin-top: 14px;
+}
+button,
+input {
+  background: #141f2c;
+  border: 1px solid #33425a;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+button {
+  color: #b2eaff;
+  overflow-wrap: anywhere;
+}
+span {
+  font-size: 12px;
+  color: var(--muted);
+}
+dialog {
+  color: inherit;
+  width: min(440px, 93vw);
+  padding: 22px;
+}
+dialog::backdrop {
+  background: #040b17bc;
+}
+div {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+h3 {
+  margin: 18px 0 8px;
+}
+dialog > button {
+  margin: 6px 0;
+  width: 100%;
+}

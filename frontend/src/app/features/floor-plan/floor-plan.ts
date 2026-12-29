@@ -1,6 +1,6 @@
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { DecimalPipe } from '@angular/common';
+import { SoundfieldApi, Trace } from '../../core/api/soundfield-api';
+import { timer, switchMap } from 'rxjs';
+import { DecimalPipe, PercentPipe } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -14,20 +14,30 @@ import {
   output,
   signal,
   viewChild,
+  HostListener,
+  untracked,
 } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CoverageResponse, Room } from '../../core/api/contracts';
 import { Icon } from '../../shared/icon';
 import { LayoutValues, MAX_SOURCES } from '../layout-editor/layout-form';
 import { clamp, fitRoom, measure, Point, toPixel, toRoom } from './geometry';
 import { heatmap, palette } from './heatmap';
-import { drawMarkers, drawRoom, markers } from './render';
+import { markers } from './render';
+import { draw, handle } from './scene';
+import { home, pan, pixelRatio, transform, zoomAt } from './viewport';
+import { Tools, tools } from '../environment/tools';
+import { distance, mid } from '../../project/geometry';
+import { decode } from '../../project/image';
+import { View3d } from '../view3d/view3d';
 
 @Component({
   selector: 'app-floor-plan',
-  imports: [DecimalPipe, Icon, ReactiveFormsModule],
+  imports: [DecimalPipe, PercentPipe, Icon, ReactiveFormsModule, View3d],
   templateUrl: './floor-plan.html',
   styleUrl: './floor-plan.scss',
-  host: { '(window:resize)': 'resize()', '(keydown.escape)': 'placing.set(false)' },
+  host: { '(window:resize)': 'resize()', '(keydown.escape)': 't.choose()' },
 })
 export class FloorPlan {
   readonly layout = input.required<LayoutValues>();
@@ -36,80 +46,160 @@ export class FloorPlan {
   readonly listener = model.required<Point>();
   readonly selected = model<number | null>(null);
   readonly move = output<{ index: number; point: Point }>();
-  readonly place = output<Point>();
   readonly remove = output<number>();
-
+  readonly t = inject(Tools);
+  readonly w = this.t.w;
+  readonly tools = tools;
+  private readonly api = inject(SoundfieldApi);
+  readonly paths = signal(false);
+  readonly trace = signal<Trace | null>(null);
+  readonly three = signal(false);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('plan');
   private readonly size = signal({ width: 0, height: 0, dpr: 1 });
-  private drag?: { pointer: number; index: number | null; offset: Point };
-  private frame = 0;
-  protected readonly axes = ['x', 'y'] as const;
-  protected readonly placing = signal(false);
-  protected readonly full = computed(() => this.layout().sources.length >= MAX_SOURCES);
-  protected readonly heat = signal(true);
-  protected readonly grid = signal(true);
-  protected readonly stage = signal(true);
-  protected readonly bounds = new FormGroup({
-    low: new FormControl(70),
-    high: new FormControl(90),
-  });
-  private readonly limits = toSignal(this.bounds.valueChanges, { initialValue: this.bounds.value });
-  protected readonly range = computed(() => {
+  private readonly bitmap = signal<ImageBitmap | null>(null);
+  private readonly asset = computed(() => this.w.background()?.data);
+  readonly view = signal(home);
+  readonly pointer = signal<Point | null>(null);
+  private readonly fingers = new Map<number, Point>();
+  private space = false;
+  private pendingTap?: { p: Point; radius: number };
+  private drag?: { kind: 'pan' | 'speaker' | 'listener' | 'edit'; offset: Point; index?: number };
+  readonly axes = ['x', 'y'] as const;
+  readonly bounds = new FormGroup({ low: new FormControl(70), high: new FormControl(90) });
+  private readonly limits = signal(this.bounds.value);
+  readonly range = computed(() => {
     const { low, high } = this.limits();
-    if (low == null || high == null || !Number.isFinite(high - low) || high <= low) return null;
-    return { low, high, ticks: Array.from({ length: 5 }, (_, i) => low + (high - low) * (i / 4)) };
+    if (low == null || high == null || low < -2000 || high > 2000 || low >= high) return null;
+    return { low, high, ticks: Array.from({ length: 5 }, (_, i) => low + ((high - low) * i) / 4) };
   });
-  protected readonly gradient = 'linear-gradient(to right,' + palette.join(',') + ')';
-  protected readonly room = computed<Room | null>(() => {
-    const { widthM, depthM } = this.layout().room;
-    return widthM && depthM && widthM > 0 && depthM > 0 && widthM <= 1000 && depthM <= 1000
-      ? { widthM, depthM }
-      : null;
+  readonly gradient = 'linear-gradient(to right,' + palette.join(',') + ')';
+  readonly room = computed<Room | null>(() => {
+    const r = this.t.room();
+    return r.widthM > 0 && r.depthM > 0 && r.widthM <= 1000 && r.depthM <= 1000 ? r : null;
   });
   private readonly plot = computed(() => {
-    const { width, height } = this.size();
-    const room = this.room();
-    return room && width && height ? fitRoom(room, width, height) : null;
+    const { width, height } = this.size(),
+      room = this.room();
+    return room && width && height ? transform(fitRoom(room, width, height), this.view()) : null;
   });
-  protected readonly level = computed(() => {
+  readonly level = computed(() => {
     const grid = this.coverage(),
       room = this.room();
-    return grid && room && !this.stale() ? measure(grid, room, this.listener()) : null;
+    return grid && room && !this.stale() && this.t.allowed(this.listener())
+      ? measure(grid, room, this.listener())
+      : null;
   });
-  private readonly image = computed(() => {
-    const grid = this.coverage();
-    const range = this.range();
-    return grid && grid.minDb !== null && this.heat() && range
+  private readonly heatEnabled = computed(() => this.w.prefs().heat);
+  readonly image = computed(() => {
+    const grid = this.coverage(),
+      range = this.range();
+    return grid && grid.minDb !== null && this.heatEnabled() && range
       ? heatmap(grid, range.low, range.high)
       : null;
   });
-
+  private readonly drawing = computed(() => {
+    const room = this.room(),
+      plot = this.plot(),
+      v = this.w.prefs();
+    if (!room || !plot) return null;
+    return {
+      room,
+      plot,
+      polygon: this.t.vertices(),
+      objects: this.t.objects(),
+      speakers: markers(room, plot, this.layout().sources),
+      selected: this.selected(),
+      vertex: this.w.vertex(),
+      object: this.w.object(),
+      draft: this.t.draft(),
+      listener: this.listener(),
+      level: this.level(),
+      grid: v.grid,
+      stage: v.stage,
+      cones: v.cones,
+      image: this.image(),
+      stale: this.stale(),
+      bg: this.w.background(),
+      bitmap: this.bitmap(),
+      trace: this.trace(),
+    };
+  });
   constructor() {
     const destroy = inject(DestroyRef);
+    effect((cleanup) => {
+      this.trace.set(null);
+      const i = this.selected();
+      if (i === null || !this.paths() || this.three() || this.stale() || this.w.gesture()) return;
+      const request = this.w.request(),
+        listener = this.listener();
+      if (!request || !this.t.allowed(listener)) return;
+      const sub = timer(220)
+        .pipe(switchMap(() => this.api.paths(request, listener, i)))
+        .subscribe({
+          next: (trace) => this.trace.set(trace),
+          error: () =>
+            this.w.message.set('Cannot trace paths. Check the API and selected speaker.'),
+        });
+      cleanup(() => sub.unsubscribe());
+    });
+    this.bounds.valueChanges.pipe(takeUntilDestroyed()).subscribe(({ low, high }) => {
+      this.limits.set({ low, high });
+      if (low != null && high != null && low >= -2000 && high <= 2000 && low < high)
+        this.w.preference({ low, high });
+    });
+    effect(() => {
+      this.w.session();
+      untracked(() => {
+        this.t.choose();
+        this.bounds.patchValue(this.w.prefs(), { emitEvent: false });
+        this.limits.set(this.bounds.value);
+        this.view.set(home);
+      });
+    });
+    effect((cleanup) => {
+      const data = this.asset();
+      this.bitmap.set(null);
+      if (!data) return;
+      let disposed = false,
+        asset: ImageBitmap | undefined;
+      cleanup(() => {
+        disposed = true;
+        asset?.close();
+      });
+      let raw: string;
+      try {
+        raw = atob(data.split(',')[1]);
+      } catch {
+        this.w.message.set('Invalid embedded image.');
+        return;
+      }
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      decode(new Blob([bytes]))
+        .then((b) => {
+          if (disposed) b.close();
+          else {
+            asset = b;
+            this.bitmap.set(b);
+          }
+        })
+        .catch(() => {
+          if (!disposed) this.w.message.set('Missing or invalid background. Remove or replace it.');
+        });
+    });
     afterNextRender(() => {
-      const canvas = this.canvas().nativeElement;
       this.resize();
       if (typeof ResizeObserver !== 'undefined') {
         const observer = new ResizeObserver(() => this.resize());
-        observer.observe(canvas);
+        observer.observe(this.canvas().nativeElement);
         destroy.onDestroy(() => observer.disconnect());
       }
     });
-    effect(() => {
-      const size = this.size(),
-        room = this.room(),
-        plot = this.plot(),
-        image = this.image();
-      const grid = this.grid(),
-        stage = this.stage(),
-        stale = this.stale();
-      const sources = this.layout().sources,
-        selected = this.selected(),
-        listener = this.listener(),
-        level = this.level();
-      if (!size.width || !size.height) return;
-      cancelAnimationFrame(this.frame);
-      this.frame = requestAnimationFrame(() => {
+    effect((cleanup) => {
+      const size = this.size();
+      if (this.three() || !size.width || !size.height) return;
+      const scene = this.drawing();
+      const frame = requestAnimationFrame(() => {
         const canvas = this.canvas().nativeElement;
         const w = Math.round(size.width * size.dpr),
           h = Math.round(size.height * size.dpr);
@@ -119,105 +209,195 @@ export class FloorPlan {
         if (!ctx) return;
         ctx.setTransform(w / size.width, 0, 0, h / size.height, 0, 0);
         ctx.clearRect(0, 0, size.width, size.height);
-        if (!room || !plot) return;
-        drawRoom(ctx, room, plot, image, grid, stage, stale);
-        drawMarkers(
-          ctx,
-          plot,
-          markers(room, plot, sources),
-          selected,
-          toPixel(listener, room, plot),
-          level,
-        );
+        if (scene) draw(ctx, scene);
       });
-    });
-    destroy.onDestroy(() => {
-      if (this.frame) cancelAnimationFrame(this.frame);
+      cleanup(() => cancelAnimationFrame(frame));
     });
   }
-
-  protected resize() {
+  resize() {
     const { width, height } = this.canvas().nativeElement.getBoundingClientRect();
-    this.size.set({ width, height, dpr: window.devicePixelRatio || 1 });
+    this.size.set({ width, height, dpr: pixelRatio(width, height) });
   }
-
-  protected position(axis: 'x' | 'y', field: HTMLInputElement) {
-    const room = this.room();
-    if (!room) return;
-    if (Number.isFinite(field.valueAsNumber)) {
+  position(axis: 'x' | 'y', field: HTMLInputElement) {
+    const r = this.room();
+    if (!r) return;
+    if (Number.isFinite(field.valueAsNumber))
       this.listener.update((p) => ({
         ...p,
-        [axis]: clamp(field.valueAsNumber, axis === 'x' ? room.widthM : room.depthM),
+        [axis]: clamp(field.valueAsNumber, axis === 'x' ? r.widthM : r.depthM),
       }));
-    }
     field.value = String(this.listener()[axis]);
   }
-
-  private local(event: PointerEvent): Point {
+  private local(event: MouseEvent) {
     const rect = this.canvas().nativeElement.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
-
-  protected start(event: PointerEvent) {
+  zoom(factor: number, event?: WheelEvent) {
+    event?.preventDefault();
+    const { width, height } = this.size();
+    this.view.update((v) =>
+      zoomAt(v, event ? this.local(event) : { x: width / 2, y: height / 2 }, factor),
+    );
+  }
+  fit() {
+    this.view.set(home);
+  }
+  @HostListener('window:keydown', ['$event'])
+  @HostListener('window:keyup', ['$event'])
+  key(e: KeyboardEvent) {
+    if (
+      e.code === 'Space' &&
+      (e.type === 'keyup' || !(e.target as HTMLElement)?.closest?.('input,select,button,textarea'))
+    ) {
+      this.space = e.type === 'keydown';
+      if (this.space) e.preventDefault();
+    }
+    if (e.key === 'Escape') this.t.choose();
+  }
+  @HostListener('window:blur') cancel() {
+    this.space = false;
+    this.drag = undefined;
+    this.fingers.clear();
+    this.pendingTap = undefined;
+    this.w.end();
+  }
+  private metres(p: Point) {
+    const room = this.room()!,
+      v = toRoom(p, room, this.plot()!);
+    const round = (n: number, max: number) =>
+      n === max || max < 1 ? n : clamp(Math.round(n * 100) / 100, max);
+    return { x: round(v.x, room.widthM), y: round(v.y, room.depthM) };
+  }
+  start(event: PointerEvent) {
     const plot = this.plot(),
       room = this.room();
-    if (!plot || !room || this.drag || event.button !== 0) return;
-    const p = this.local(event);
-    const inside =
+    if (!plot || !room || event.button > 1 || this.fingers.size >= 2) return;
+    const p = this.local(event),
+      q = this.metres(p),
+      r = event.pointerType === 'touch' ? 23 : 16;
+    const offset = { x: 0, y: 0 };
+    this.canvas().nativeElement.setPointerCapture(event.pointerId);
+    this.fingers.set(event.pointerId, p);
+    if (this.fingers.size === 2 || this.space || event.button === 1 || this.t.tool() === 'Pan') {
+      this.pendingTap = undefined;
+      this.drag = { kind: 'pan', offset };
+      return;
+    }
+    const inPlot =
       p.x >= plot.x && p.x <= plot.x + plot.width && p.y >= plot.y && p.y <= plot.y + plot.height;
-    if (this.placing() && !this.full()) {
-      if (inside) {
-        this.place.emit(this.metres(p));
-        this.placing.set(false);
+    const tool = this.t.tool();
+    if (tool === 'Image') {
+      this.w.begin();
+      this.t.begin(q, 'image');
+      this.drag = { kind: 'edit', offset };
+      return;
+    }
+    if (tool !== 'Select' && tool !== 'Listener') {
+      if (inPlot && event.pointerType === 'touch') {
+        this.pendingTap = { p: q, radius: (r * room.widthM) / plot.width };
+        return;
+      }
+      if (inPlot) {
+        this.w.begin();
+        this.t.point(q, (r * room.widthM) / plot.width);
+        this.w.end();
       }
       return;
     }
-    const distance = (q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
-    const radius = event.pointerType === 'touch' ? 24 : 18;
-    const speaker = markers(room, plot, this.layout().sources)
-      .filter((s) => distance(s) <= radius)
-      .sort(
-        (a, b) =>
-          distance(a) - distance(b) ||
-          Number(b.index === this.selected()) - Number(a.index === this.selected()),
-      )[0];
+    const speakers = markers(room, plot, this.layout().sources);
+    const active = speakers.find((s) => s.index === this.selected());
+    if (tool === 'Select' && active && distance(handle(active, active.azimuth), p) < 12) {
+      this.w.begin();
+      this.t.begin(q, 'angle');
+      this.drag = { kind: 'edit', offset };
+      return;
+    }
+    const hit =
+      tool === 'Select'
+        ? speakers
+            .filter((s) => distance(p, s) <= r)
+            .sort(
+              (a, b) =>
+                distance(p, a) - distance(p, b) || Number(b === active) - Number(a === active),
+            )[0]
+        : undefined;
+    if (!hit && tool === 'Select') {
+      const h = this.t.hit(q, (Math.min(11, r) * room.widthM) / plot.width);
+      if (h) {
+        this.w.begin();
+        this.t.begin(q, h);
+        this.drag = { kind: 'edit', offset };
+        return;
+      }
+    }
     const listener = toPixel(this.listener(), room, plot);
-    const target = speaker ?? (distance(listener) <= radius ? listener : null);
-    if (!inside && !target) return;
-    this.canvas().nativeElement.setPointerCapture(event.pointerId);
-    this.selected.set(speaker?.index ?? null);
+    const target = hit ?? (distance(listener, p) < r ? listener : null);
+    if (!inPlot && !target) return;
+    this.w.begin();
+    this.w.select('speaker', hit?.index ?? null);
     this.drag = {
-      pointer: event.pointerId,
-      index: speaker?.index ?? null,
-      offset: target ? { x: p.x - target.x, y: p.y - target.y } : { x: 0, y: 0 },
+      kind: hit ? 'speaker' : 'listener',
+      index: hit?.index,
+      offset: target ? { x: p.x - target.x, y: p.y - target.y } : offset,
     };
-    if (!target) this.listener.set(this.metres(p));
+    if (!target && event.pointerType !== 'touch') this.listener.set(q);
   }
-
-  private metres(p: Point) {
-    const room = this.room()!;
-    const { x, y } = toRoom(p, room, this.plot()!);
-    // Use centimetres in typical rooms without snapping tiny layouts to zero.
-    const round = (n: number, max: number) =>
-      n === max || max < 1 ? n : clamp(Math.round(n * 100) / 100, max);
-    return { x: round(x, room.widthM), y: round(y, room.depthM) };
-  }
-
-  protected dragTo(event: PointerEvent) {
-    if (!this.drag || this.drag.pointer !== event.pointerId || !this.plot()) return;
-    const { index, offset } = this.drag;
+  dragTo(event: PointerEvent) {
+    if (!this.plot()) return;
     const p = this.local(event);
+    const position = this.metres(p);
+    if (this.pointer()?.x !== position.x || this.pointer()?.y !== position.y)
+      this.pointer.set(position);
+    const prev = this.fingers.get(event.pointerId);
+    if (!prev || !this.drag) return;
+    const old = [...this.fingers.values()];
+    this.fingers.set(event.pointerId, p);
+    if (old.length === 2) {
+      const [a, b] = this.fingers.values(),
+        m = mid(old[0], old[1]);
+      this.view.update((v) =>
+        pan(zoomAt(v, m, distance(a, b) / Math.max(1, distance(old[0], old[1]))), m, mid(a, b)),
+      );
+      return;
+    }
+    if (this.drag.kind === 'pan') {
+      this.view.update((v) => pan(v, prev, p));
+      return;
+    }
+    const { offset, index } = this.drag;
     const point = this.metres({ x: p.x - offset.x, y: p.y - offset.y });
-    if (index === null) this.listener.set(point);
-    else this.move.emit({ index, point });
+    if (this.drag.kind === 'edit') this.t.drag(point);
+    else if (index === undefined) this.listener.set(point);
+    else if (this.t.allowed(point)) this.move.emit({ index, point });
   }
-
-  protected end(event: PointerEvent) {
-    if (this.drag?.pointer === event.pointerId) this.drag = undefined;
+  end(event: PointerEvent) {
+    if (!this.fingers.delete(event.pointerId)) return;
+    if (this.pendingTap) {
+      if (event.type === 'pointerup') {
+        this.w.begin();
+        this.t.point(this.pendingTap.p, this.pendingTap.radius);
+        this.w.end();
+      }
+      this.pendingTap = undefined;
+    }
+    if (
+      event.type === 'pointerup' &&
+      event.pointerType === 'touch' &&
+      this.drag?.kind === 'listener' &&
+      this.plot()
+    ) {
+      const p = this.local(event),
+        { offset } = this.drag;
+      this.listener.set(this.metres({ x: p.x - offset.x, y: p.y - offset.y }));
+    }
+    if (!this.fingers.size) {
+      this.drag = undefined;
+      this.w.end();
+    }
   }
-
-  protected deleteSelected() {
-    const index = this.selected();
-    if (index !== null) this.remove.emit(index);
+  deleteSelected() {
+    const i = this.selected();
+    if (i !== null) this.remove.emit(i);
+    else this.t.delete();
   }
 }

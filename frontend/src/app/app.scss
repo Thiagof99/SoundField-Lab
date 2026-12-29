@@ -257,3 +257,15 @@ li {
     }
   }
 }
+app-properties {
+  margin-top: 14px;
+}
+.workspace form {
+  min-width: 0;
+}
+@media (min-width: 921px) {
+  .results {
+    position: sticky;
+    top: 0;
+  }
+}

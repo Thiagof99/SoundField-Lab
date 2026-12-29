@@ -19,6 +19,7 @@ enum class ValidationCode {
     EmptySourceId,
     SourceOutsideRoom,
     InvalidReferenceLevel,
+    InvalidGeometry, InvalidDirection, ExcessiveWork,
     DuplicateSourceId
 };
 

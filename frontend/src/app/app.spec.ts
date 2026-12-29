@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
+import { Workspace } from './project/workspace';
 import { App } from './app';
 import { demo, example } from './features/layout-editor/layout-form';
 
@@ -338,5 +339,56 @@ describe('Coverage planner', () => {
     pointer('pointermove', 300, 100);
     expect(value('.listener input')).toBe('0');
     expect(value('.listener label:last-child input')).toBe('2');
+  });
+
+  it('keeps the automatic timer quiet in manual mode and cancels coverage on model changes', () => {
+    ready();
+    const w = TestBed.inject(Workspace);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      w.preference({ auto: false });
+      edit('columns', '4');
+      vi.advanceTimersByTime(700);
+      http.expectNone(endpoint);
+      click('.primary');
+      const pending = http.expectOne(endpoint);
+      w.environment({ mode: 'direct' });
+      fixture.detectChanges();
+      expect(pending.cancelled).toBe(true);
+      vi.advanceTimersByTime(700);
+      http.expectNone(endpoint);
+      click('.primary');
+      const direct = http.expectOne(endpoint);
+      expect(direct.request.body.environment.mode).toBe('direct');
+      direct.flush({
+        ...result,
+        columns: 4,
+        model: 'direct-v1',
+        valuesDb: [...result.valuesDb, 80, 80],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('requests paths only for the selected speaker and releases an obsolete trace', () => {
+    ready();
+    const w = TestBed.inject(Workspace);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      w.select('speaker', 0);
+      fixture.detectChanges();
+      click('[title^="Select a speaker"]');
+      vi.advanceTimersByTime(225);
+      const trace = http.expectOne('/api/v1/paths');
+      expect(trace.request.body.sourceIndex).toEqual(0);
+      w.listen({ x: 1, y: 1 });
+      fixture.detectChanges();
+      expect(trace.cancelled).toBe(true);
+      vi.advanceTimersByTime(225);
+      http.expectOne('/api/v1/paths').flush({ direct: true, bounces: [] });
+      http.expectNone(endpoint);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

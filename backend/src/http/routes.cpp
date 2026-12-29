@@ -37,6 +37,22 @@ void send_error(httplib::Response& response, int status,
     response.set_content(serialize_error(code, message), "application/json");
 }
 
+constexpr auto paths_path="/api/v1/paths";
+
+void handle_paths(const httplib::Request& request, httplib::Response& response)
+{
+    try {
+        Target target;
+        auto input=parse_request(request.body,&target);
+        // Only trace one receiver. No raster is allocated.
+        if (auto error=validate_request(input)) throw InvalidInput(error->message);
+        const auto trace=Propagation(input).trace(target.listener,static_cast<std::size_t>(target.source_index));
+        response.set_content(serialize_trace(trace),"application/json");
+    } catch (const InvalidInput& error) {
+        send_error(response,400,"INVALID_INPUT",error.what());
+    }
+}
+
 void handle_coverage(const httplib::Request& request, httplib::Response& response)
 {
     try {
@@ -57,7 +73,7 @@ void configure_server(httplib::Server& server)
 {
     server.set_payload_max_length(max_body_bytes);
     server.set_pre_request_handler([](const httplib::Request& request, httplib::Response& response) {
-        if (request.method == "POST" && request.path == coverage_path
+        if (request.method == "POST" && (request.path == coverage_path || request.path==paths_path)
             && !is_json(request.get_header_value("Content-Type"))) {
             send_error(response, 415, "UNSUPPORTED_MEDIA_TYPE", "Use Content-Type application/json.");
             return httplib::Server::HandlerResponse::Handled;
@@ -69,6 +85,7 @@ void configure_server(httplib::Server& server)
         response.set_content(R"({"status":"ok"})", "application/json");
     });
     server.Post(coverage_path, handle_coverage);
+    server.Post(paths_path,handle_paths);
 
     server.set_exception_handler([](const httplib::Request&, httplib::Response& response,
                                     std::exception_ptr) {

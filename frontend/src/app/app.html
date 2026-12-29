@@ -25,6 +25,7 @@
 </header>
 
 <main class="wrap">
+  <app-project-bar />
   <div class="intro">
     <div>
       <h1>Coverage planner</h1>
@@ -49,6 +50,12 @@
       </button>
     </div>
   </div>
+  @if (w.message() || w.problem()) {
+    <div class="alert" role="alert">
+      {{ w.message() || w.problem()
+      }}<button type="button" (click)="w.message.set('')">Dismiss</button>
+    </div>
+  }
   @if (error()) {
     <div class="alert" role="alert">
       <app-icon name="info" />{{ error() }}
@@ -59,7 +66,12 @@
   }
   <div class="workspace">
     <form id="layout" [formGroup]="form" (ngSubmit)="calculate()">
-      <app-layout-editor [form]="form" [(selected)]="selected" />
+      <app-layout-editor
+        [form]="form"
+        [selected]="selected()"
+        (selectedChange)="w.select('speaker', $event)"
+      />
+      <app-properties />
     </form>
     <section class="panel results" aria-labelledby="results" [attr.aria-busy]="loading()">
       <div class="panel-head">
@@ -83,9 +95,10 @@
         [layout]="layout()"
         [coverage]="field()"
         [stale]="stale()"
-        [(listener)]="listener"
-        [(selected)]="selected"
-        (place)="place($event)"
+        [listener]="listener()"
+        (listenerChange)="w.listen($event)"
+        [selected]="selected()"
+        (selectedChange)="w.select('speaker', $event)"
         (move)="move($event)"
         (remove)="remove($event)"
       />
@@ -129,6 +142,22 @@
     <li>
       Adjust Min dB and Max dB to change the colours. Values outside this range use the nearest end
       colour.
+    </li>
+    <li>
+      Use Projects for examples and local files. Click a speaker to edit dispersion or drag the gold
+      handle. Select Direct or Reflections for advanced acoustics.
+    </li>
+    <li>
+      Pan with Space or the middle mouse button. Wheel or pinch to zoom. Draw room vertices and
+      close the outline. Walls and boxes use two points. Edit selected objects in the sidebar.
+    </li>
+    <li>
+      Under Reference image, import a PNG or JPEG and mark a known distance. Trace over it with the
+      heatmap off. 3D shows the same horizontal calculation.
+    </li>
+    <li>
+      Enable Paths and select a speaker to inspect the direct path (solid) and first reflections
+      (dashed). Use Listener for a measurement near a speaker. Use the gold handle for rotation.
     </li>
     <li>A dash means no source data. Zero and negative values are valid levels in dB.</li>
   </ol>

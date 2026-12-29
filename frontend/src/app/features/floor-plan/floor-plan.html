@@ -1,51 +1,137 @@
 <div class="tools">
-  <button
-    class="place"
-    type="button"
-    [attr.aria-pressed]="placing() && !full()"
-    [disabled]="full() || !room()"
-    (click)="placing.set(!placing())"
-  >
-    <app-icon [name]="placing() && !full() ? 'close' : 'plus'" />{{
-      placing() && !full() ? 'Cancel placement' : 'Place speaker'
-    }}
+  <button type="button" (click)="three.set(!three())">
+    {{ three() ? 'Back to 2D' : 'View 3D' }}
   </button>
-  @if (selected() !== null) {
-    <button
-      type="button"
-      class="icon-button delete"
-      title="Remove selected speaker"
-      aria-label="Remove selected speaker"
-      (click)="deleteSelected()"
-    >
-      <app-icon name="remove" />
-    </button>
-  }
-  <div class="layers">
-    @for (
-      layer of [
-        { label: 'Heatmap', value: heat },
-        { label: 'Grid', value: grid },
-        { label: 'Stage', value: stage },
-      ];
-      track layer.label
-    ) {
+  @if (!three()) {
+    @for (tool of tools; track tool) {
       <button
         type="button"
-        [attr.aria-pressed]="layer.value()"
-        (click)="layer.value.set(!layer.value())"
+        [class.place]="tool === 'Speaker'"
+        [attr.aria-pressed]="t.tool() === tool"
+        [disabled]="
+          (tool === 'Speaker' && layout().sources.length >= 32) ||
+          ((tool === 'Calibrate' || tool === 'Image') &&
+            (!w.background() || w.background()?.locked))
+        "
+        (click)="t.choose(t.tool() === tool ? 'Select' : tool)"
       >
-        <span></span>{{ layer.label }}
+        {{ tool === 'Speaker' ? 'Place speaker' : tool }}
       </button>
     }
-  </div>
+    <button
+      type="button"
+      class="delete"
+      [disabled]="selected() === null && w.object() === null && w.vertex() === null"
+      (click)="deleteSelected()"
+    >
+      Delete
+    </button>
+  }
 </div>
-<div class="drawing">
+@if (!three()) {
+  <div class="controls">
+    <button aria-label="Zoom out" type="button" (click)="zoom(0.8)">−</button>
+    <span>{{ view().zoom | percent }}</span>
+    <button aria-label="Zoom in" type="button" (click)="zoom(1.25)">+</button>
+    <button type="button" (click)="fit()">Fit / reset</button>
+    <span class="coords">
+      @if (pointer(); as p) {
+        <span>{{ p.x | number: '1.0-2' }}, {{ p.y | number: '1.0-2' }} m</span>
+      }
+    </span>
+    <div class="layers">
+      <button
+        type="button"
+        title="Select a speaker to inspect direct and reflected paths"
+        [attr.aria-pressed]="paths()"
+        (click)="paths.set(!paths())"
+      >
+        <span></span>Paths
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="w.prefs().heat"
+        (click)="w.preference({ heat: !w.prefs().heat })"
+      >
+        <span></span>Heatmap
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="w.prefs().grid"
+        (click)="w.preference({ grid: !w.prefs().grid })"
+      >
+        <span></span>Grid
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="w.prefs().stage"
+        (click)="w.preference({ stage: !w.prefs().stage })"
+      >
+        <span></span>Stage
+      </button>
+    </div>
+  </div>
+  @if (t.tool() !== 'Select') {
+    <div class="controls">
+      {{ t.tool() }} ·
+      @switch (t.tool()) {
+        @case ('Room') {
+          Click corners · {{ t.draft().length }} vertices
+          <button type="button" (click)="t.close()">Close room</button>
+        }
+        @case ('Measure') {
+          Choose two points · {{ t.measurement() | number: '1.0-3' }} m
+        }
+        @case ('Calibrate') {
+          Choose two image points · {{ t.draft().length }}/2
+          <label
+            >Known m<input
+              #dist
+              type="number"
+              [value]="t.metres()"
+              (input)="t.metres.set(dist.valueAsNumber)"
+          /></label>
+          <button type="button" [disabled]="t.draft().length !== 2" (click)="t.calibrate()">
+            Apply scale
+          </button>
+        }
+        @case ('Column') {
+          Choose centre and rim
+        }
+        @case ('Pan') {
+          Drag to pan
+        }
+        @case ('Image') {
+          Drag to move
+        }
+        @case ('Speaker') {
+          Tap open floor
+        }
+        @case ('Listener') {
+          Click a position
+        }
+        @default {
+          Choose two endpoints
+        }
+      }
+      <button type="button" (click)="t.choose()">Cancel</button>
+    </div>
+  }
+}
+@if (three()) {
+  @defer (when three()) {
+    <app-view3d [image]="image()" [stale]="stale()" (fallback)="three.set(false)" />
+  } @placeholder {
+    <p>Loading WebGL…</p>
+  }
+}
+<div class="drawing" [hidden]="three()">
   <canvas
     #plan
     aria-label="Room plan. Edit speakers in the sidebar or use the listener coordinates below."
     tabindex="0"
-    [class.placing]="placing() && !full()"
+    [class.placing]="t.tool() === 'Speaker'"
+    (wheel)="zoom($event.deltaY < 0 ? 1.15 : 1 / 1.15, $event)"
     (pointerdown)="start($event)"
     (pointermove)="dragTo($event)"
     (pointerup)="end($event)"
@@ -55,8 +141,6 @@
   ></canvas>
   @if (!room()) {
     <p>Enter valid room dimensions to view the plan.</p>
-  } @else if (placing() && !full()) {
-    <p>Tap inside the room to add a speaker</p>
   } @else if (!layout().sources.length) {
     <p>No speakers · No level data</p>
   }
@@ -72,7 +156,7 @@
         }
       </div>
     } @else {
-      <div role="alert">Set min below max.</div>
+      <div role="alert">Use increasing limits within ±2000 dB.</div>
     }
   </div>
   <label>Max dB<input type="number" step="any" [formControl]="bounds.controls.high" /></label>

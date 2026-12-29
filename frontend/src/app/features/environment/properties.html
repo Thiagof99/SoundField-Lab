@@ -1,0 +1,207 @@
+<section class="panel">
+  <h2>Simulation</h2>
+  <select
+    #mode
+    aria-label="Simulation mode"
+    [value]="w.env().mode"
+    (change)="w.environment({ mode: $any(mode.value) })"
+  >
+    <option value="free">Free field · original</option>
+    <option value="direct">Direct · directional + losses</option>
+    <option value="reflections">Direct + first reflections</option>
+  </select>
+  @if (w.env().mode === 'reflections') {
+    <label
+      >Boundary reflection loss (dB)<input
+        #loss
+        type="number"
+        [value]="w.env().boundaryLoss"
+        (change)="w.environment({ boundaryLoss: number(loss, 0, 60, w.env().boundaryLoss) })"
+    /></label>
+  }
+  <label
+    ><input
+      type="checkbox"
+      [checked]="w.prefs().auto"
+      (change)="w.preference({ auto: !w.prefs().auto })"
+    />Automatic calculation</label
+  >
+  <label
+    ><input
+      type="checkbox"
+      [checked]="w.prefs().cones"
+      (change)="w.preference({ cones: !w.prefs().cones })"
+    />Show coverage cones</label
+  >
+  @if (w.env().mode === 'free') {
+    <p>Omnidirectional, no insertion losses.</p>
+  }
+  <p>
+    {{ t.stats().area | number: '1.0-2' }} m² · Perimeter
+    {{ t.stats().perimeter | number: '1.0-2' }} m
+  </p>
+</section>
+@if (t.speaker(); as speaker) {
+  <section class="panel">
+    <h2>Speaker {{ speaker.controls.id.value }}</h2>
+    <label><input type="checkbox" [formControl]="speaker.controls.enabled" />Enabled</label>
+    <label
+      >Dispersion<select
+        #beam
+        (change)="beam.value && t.preset(+beam.value)"
+        [value]="speaker.controls.beam.value"
+      >
+        <option value="">Custom</option>
+        @for (pair of presets; track pair[1]) {
+          <option [value]="pair[1]">{{ pair[0] }}</option>
+        }
+      </select></label
+    >
+    <label>Azimuth (°)<input type="number" [formControl]="speaker.controls.azimuth" /></label>
+    <label>Beam (1–360°)<input type="number" [formControl]="speaker.controls.beam" /></label>
+    <label
+      >Off-axis cap (0–60 dB)<input type="number" [formControl]="speaker.controls.offAxis"
+    /></label>
+    <p>Clockwise from +X. Use Direct for directional effects.</p>
+  </section>
+}
+@if (t.active(); as o) {
+  <section class="panel">
+    <h2>Selected {{ o.kind }}</h2>
+    @for (end of ends; track end) {
+      <div>
+        @for (axis of axes; track axis) {
+          <label
+            >{{ end }}.{{ axis }} (m)<input
+              type="number"
+              #coord
+              [value]="o[end][axis]"
+              (change)="editEnd(end, axis, coord)"
+          /></label>
+        }
+      </div>
+    }
+    @if (o.kind === 'column') {
+      <p>A is centre, B is on the rim.</p>
+    }
+    <label
+      >Material<select #mat [value]="o.material" (change)="t.material(mat.value)">
+        @for (n of names; track n) {
+          <option>{{ n }}</option>
+        }
+      </select></label
+    >
+    <label
+      >Insertion loss (dB)<input
+        type="number"
+        #loss
+        [value]="o.loss"
+        (change)="t.patch({ loss: number(loss, 0, 60, o.loss), material: 'Custom' })"
+    /></label>
+    @if (o.kind === 'wall') {
+      <label
+        ><input
+          type="checkbox"
+          [checked]="o.reflect"
+          (change)="t.patch({ reflect: !o.reflect })"
+        />Reflective wall</label
+      >
+      <label
+        >Reflection loss (dB)<input
+          type="number"
+          #r
+          [value]="o.reflection"
+          (change)="t.patch({ reflection: number(r, 0, 60, o.reflection), material: 'Custom' })"
+      /></label>
+    }
+    <p>Illustrative values · 0–60 dB</p>
+    <button type="button" (click)="t.delete()">Delete object</button>
+  </section>
+}
+<details class="panel" [open]="w.vertex() !== null">
+  <summary>Room outline & objects</summary>
+  <label
+    >Snap (m, 0 disables)<input
+      #snap
+      type="number"
+      [value]="w.prefs().snap"
+      (change)="w.preference({ snap: number(snap, 0, 100, w.prefs().snap) })"
+  /></label>
+  <button type="button" (click)="t.rectangle()">Restore rectangle</button>
+  @for (s of t.sides(); track $index; let i = $index) {
+    <div>
+      <button type="button" (click)="w.select('vertex', i)" [disabled]="!t.vertices().length">
+        V{{ i + 1 }} · {{ length(s.a, s.b) | number: '1.0-2' }} m</button
+      ><button type="button" (click)="t.insert(i)">Insert after</button>
+    </div>
+    @if (w.vertex() === i) {
+      <div>
+        @for (axis of axes; track axis) {
+          <label
+            >{{ axis }} (m)<input
+              type="number"
+              #v
+              [value]="s.a[axis]"
+              (change)="
+                t.setVertex(
+                  i,
+                  axis === 'x' ? { x: v.valueAsNumber, y: s.a.y } : { x: s.a.x, y: v.valueAsNumber }
+                );
+                v.value = '' + t.vertices()[i][axis]
+              "
+          /></label>
+        }
+      </div>
+      <button type="button" (click)="t.delete()">Remove vertex</button>
+    }
+  }
+  @for (s of t.objects(); track $index) {
+    <button type="button" (click)="w.select('object', $index)">
+      {{ $index + 1 }} · {{ s.kind }} · {{ s.material }}
+    </button>
+  }
+</details>
+<details class="panel" [open]="!!w.background()">
+  <summary>Reference image</summary>
+  <input
+    type="file"
+    aria-label="Import floor plan"
+    accept="image/png,image/jpeg"
+    #file
+    (change)="t.import(file.files?.[0]); file.value = ''"
+  />
+  @if (w.background(); as bg) {
+    <label
+      ><input
+        type="checkbox"
+        [checked]="bg.visible"
+        (change)="w.image({ ...bg, visible: !bg.visible })"
+      />Visible</label
+    >
+    <label
+      ><input
+        type="checkbox"
+        [checked]="bg.locked"
+        (change)="w.image({ ...bg, locked: !bg.locked })"
+      />Locked</label
+    >
+    @for (key of imageFields; track key) {
+      <label
+        >{{ key
+        }}<input
+          type="number"
+          #n
+          [disabled]="bg.locked"
+          [value]="bg[key]"
+          (change)="imageField(key, n)"
+      /></label>
+    }
+    <div>
+      <button type="button" [disabled]="bg.locked" (click)="t.choose('Calibrate')">Calibrate</button
+      ><button type="button" [disabled]="bg.locked" (click)="w.image(null); t.choose()">
+        Remove
+      </button>
+    </div>
+    <p>Position and width in m, rotation in degrees, opacity 0–1. Use Image to drag.</p>
+  }
+</details>

@@ -1,0 +1,57 @@
+<input
+  aria-label="Project name"
+  maxlength="80"
+  #name
+  [value]="w.name()"
+  (change)="w.rename(name.value); name.value = w.name()"
+/>
+<span [title]="w.dirty() ? 'Unsaved changes' : 'Saved or example'">{{ w.dirty() ? '●' : '' }}</span>
+<button type="button" (click)="menu.showModal(); refresh()">Projects</button>
+<button type="button" (click)="save()">Save</button>
+<button type="button" (click)="w.travel()" [disabled]="!w.canUndo()">↶ Undo</button>
+<button type="button" (click)="w.travel(true)" [disabled]="!w.canRedo()">↷ Redo</button>
+@if (keys().includes('@draft')) {
+  <button type="button" (click)="open('@draft')">Restore draft</button>
+}
+<span role="status">{{ status() }}</span>
+<dialog #menu aria-label="Project library">
+  <div>
+    <h2>Projects</h2>
+    <button (click)="menu.close()">Close</button>
+  </div>
+  <div>
+    <button (click)="example(5); menu.close()">New project</button
+    ><button (click)="save(false, true)">Save a copy</button>
+  </div>
+  <h3>Local library</h3>
+  @for (key of keys(); track key) {
+    <div>
+      <button (click)="open(key); menu.close()">
+        {{ key === '@draft' ? 'Autosaved draft' : key.slice(8) }}
+      </button>
+      @if (key !== '@draft') {
+        <button (click)="rename(key)">Rename</button>
+      }
+      <button (click)="remove(key)">Delete</button>
+    </div>
+  } @empty {
+    <p>No projects saved in this browser.</p>
+  }
+  <h3>Examples</h3>
+  @for (label of scenes.slice(0, 5); track label; let i = $index) {
+    <button (click)="example(i); menu.close()">{{ label }}</button>
+  }
+  <h3>Project JSON · up to 5 MiB</h3>
+  <input
+    type="file"
+    #file
+    hidden
+    accept=".json"
+    (change)="upload(file.files?.[0]); file.value = ''; menu.close()"
+  />
+  <div>
+    <button (click)="file.click()">Import JSON</button
+    ><button (click)="download()">Export JSON</button>
+  </div>
+  <p>{{ status() }}</p>
+</dialog>

@@ -33,6 +33,10 @@ function numeric(value: number, min: number, max: number, whole = false) {
 
 export function sourceGroup(source: SoundSource) {
   return new FormGroup({
+    azimuth: numeric(source.azimuth ?? 0, -36000, 36000),
+    beam: numeric(source.beam ?? 360, 1, 360),
+    offAxis: numeric(source.offAxis ?? 24, 0, 60),
+    enabled: new FormControl(source.enabled ?? true, { nonNullable: true }),
     id: new FormControl(source.id, { nonNullable: true, validators: Validators.required }),
     xM: numeric(source.xM, 0, 1000),
     yM: numeric(source.yM, 0, 1000),
@@ -90,6 +94,9 @@ export function requestFrom(form: LayoutForm): CoverageRequest | null {
     columns: columns!,
     rows: rows!,
     sources: sources.map((s) => ({
+      ...(s.azimuth === 0 && s.beam === 360 && s.offAxis === 24 && s.enabled
+        ? {}
+        : { azimuth: s.azimuth!, beam: s.beam!, offAxis: s.offAxis!, enabled: s.enabled }),
       id: s.id,
       xM: s.xM!,
       yM: s.yM!,

@@ -1,3 +1,8 @@
+import type { Point } from '../../features/floor-plan/geometry';
+export interface Trace {
+  direct: boolean;
+  bounces: Point[];
+}
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, throwError } from 'rxjs';
@@ -48,6 +53,35 @@ function handleFailure(error: unknown): Observable<never> {
 @Injectable({ providedIn: 'root' })
 export class SoundfieldApi {
   private readonly http = inject(HttpClient);
+
+  paths(request: CoverageRequest, listener: Point, sourceIndex: number): Observable<Trace> {
+    return this.http
+      .post<unknown>('/api/v1/paths', { ...request, listener, sourceIndex }, { timeout: 5000 })
+      .pipe(
+        map((raw) => {
+          const data = raw as Partial<Trace> | null;
+          if (
+            !data ||
+            typeof data.direct !== 'boolean' ||
+            !Array.isArray(data.bounces) ||
+            data.bounces.length > 56 ||
+            !data.bounces.every(
+              (p) =>
+                p &&
+                Number.isFinite(p.x) &&
+                Number.isFinite(p.y) &&
+                p.x >= 0 &&
+                p.x <= request.room.widthM &&
+                p.y >= 0 &&
+                p.y <= request.room.depthM,
+            )
+          )
+            throw Error('Invalid trace');
+          return { direct: data.direct, bounces: data.bounces };
+        }),
+        catchError(handleFailure),
+      );
+  }
 
   health(): Observable<HealthResponse> {
     return this.http.get<unknown>('/api/v1/health', { timeout: 5000 }).pipe(
