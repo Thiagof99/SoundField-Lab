@@ -27,7 +27,7 @@ export class ApiFailure extends Error {
 function handleFailure(error: unknown): Observable<never> {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
-    if (isApiError(body)) {
+    if (isApiError(body) && ![502, 503, 504].includes(error.status)) {
       return throwError(() => new ApiFailure('rejected', body.error.message));
     }
     // A refused upstream connection can arrive as a dev-proxy 5xx.
@@ -36,7 +36,7 @@ function handleFailure(error: unknown): Observable<never> {
         () =>
           new ApiFailure(
             'offline',
-            'Cannot reach the backend. Start the C++ server on port 8080 and retry.',
+            'Cannot reach the calculation service. Wait a moment and retry.',
           ),
       );
     }

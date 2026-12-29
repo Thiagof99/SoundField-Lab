@@ -204,7 +204,7 @@ describe('Coverage planner', () => {
     http.expectOne('/api/v1/health').error(new ProgressEvent('error'));
     fixture.detectChanges();
     expect(text('.status')).toContain('offline');
-    expect(text('.alert')).toContain('8080');
+    expect(text('.alert')).toContain('Wait a moment and retry');
     click('.alert button');
     ready();
     expect(text('.status')).toContain('online');

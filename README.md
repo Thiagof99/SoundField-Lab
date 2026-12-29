@@ -1,8 +1,17 @@
 # SoundField Lab
 
-SoundField Lab is an educational 2D sound coverage planner. The Angular editor sends room and source settings to a local C++20 HTTP service. The C++ library estimates a horizontal coverage grid. The editor displays the same results on a 2D canvas, in a numerical table and on a WebGL floor.
+SoundField Lab is an educational 2D sound coverage planner. The Angular editor sends room and source settings to a C++20 HTTP service. The C++ library estimates a horizontal coverage grid. The editor displays the same results on a 2D canvas, in a numerical table and on a WebGL floor.
 
 These are **estimated relative levels**. The original mode assumes independent omnidirectional sources, spherical spreading and a one-metre minimum distance. Advanced modes add directional patterns, insertion losses and optional first-order reflections. All modes omit phase, interference, diffraction, frequency response and calibration. Do not use the estimates for safety assessments or professional acoustic predictions.
+
+## Try it in one minute
+
+1. Open **Projects → Directional pair**. Drag the gold handle of a selected speaker and compare the coverage before and after rotation.
+2. Open **L-shaped room**. Move the listener across the map to explore the readings.
+3. Choose **Reflections**, select a speaker and enable **Paths**. Compare the direct route with the single-bounce paths.
+4. Open **View 3D** to inspect the same horizontal grid. Wall heights in this view are illustrative.
+
+For installation and public hosting, see the [deployment guide](deploy/README.md). Imported floor plans stay in your browser. Room and speaker parameters are sent to the calculation service. Use the built-in examples for public demonstrations.
 
 ## Milestone 5B workspace
 
@@ -122,7 +131,7 @@ npm test
 npm run build
 ```
 
-The production build writes static assets to `frontend/dist/soundfield-lab/browser/`. The development proxy runs only with `ng serve`. A production host would need to serve the assets and forward same-origin `/api/` requests to the C++ service.
+The production build writes static assets to `frontend/dist/soundfield-lab/browser/`. The development proxy runs only with `ng serve`. The production container serves these assets and forwards same-origin API requests to the C++ service.
 
 ## Exercise the API with curl
 

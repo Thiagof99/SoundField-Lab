@@ -91,6 +91,17 @@ describe('SoundfieldApi', () => {
     await expect(result).rejects.toMatchObject({ kind: 'rejected', message: 'Request rejected.' });
   });
 
+  it.each([502, 503, 504])('offers a retry after a gateway error (%i)', async (status) => {
+    const result = firstValueFrom(api.health());
+    http
+      .expectOne('/api/v1/health')
+      .flush(
+        { error: { code: 'GATEWAY', message: 'Unavailable.' } },
+        { status, statusText: 'Unavailable' },
+      );
+    await expect(result).rejects.toMatchObject({ kind: 'offline' });
+  });
+
   it('handles network errors and a proxy with no upstream', async () => {
     const offline = firstValueFrom(api.health());
     http.expectOne('/api/v1/health').error(new ProgressEvent('error'));
