@@ -1,0 +1,111 @@
+@let result = coverage();
+@if (stale()) {
+  <p class="stale-note">Previous calculation · Inputs changed</p>
+}
+<div class="metrics">
+  @for (
+    metric of [
+      { name: 'Minimum', value: result.minDb },
+      { name: 'Maximum', value: result.maxDb },
+    ];
+    track metric.name
+  ) {
+    <div class="metric">
+      <div class="metric-title"><app-icon [name]="$first ? 'down' : 'up'" />{{ metric.name }}</div>
+      <div class="reading">
+        {{ metric.value === null ? '—' : (metric.value | number: '1.2-2') }} <span>dB</span>
+      </div>
+    </div>
+  }
+</div>
+<details>
+  <summary class="table-title">
+    <b>Cell levels (dB)</b>
+    <span
+      >{{ result.columns }} × {{ result.rows }} grid <i></i> {{ sourceCount() }}
+      {{ sourceCount() === 1 ? 'source' : 'sources' }}</span
+    >
+  </summary>
+  @if (sourceCount() === 0) {
+    <p class="empty">No sources in this calculation. A dash means no data.</p>
+  }
+  <div class="table-frame">
+    <!-- Track visible slots so changing pages reuses the table cells. -->
+    <table aria-label="Estimated cell levels in decibels">
+      <thead>
+        <tr>
+          <th scope="col"><app-icon name="grid" /><span class="sr-only">Row</span></th>
+          @for (col of columns(); track $index) {
+            <th scope="col">Col {{ col + 1 }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track $index) {
+          <tr>
+            <th scope="row">Row {{ row + 1 }}</th>
+            @for (col of columns(); track $index) {
+              @let value = result.valuesDb[row * result.columns + col];
+              <td>{{ value === null ? '—' : (value | number: '1.2-2') }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (result.rows > rowStep || result.columns > colStep) {
+    <nav aria-label="Grid preview">
+      @if (result.rows > rowStep) {
+        <div>
+          <button
+            class="icon-button"
+            type="button"
+            aria-label="Previous rows"
+            [disabled]="!rowStart()"
+            (click)="rowStart.set(rowStart() - rowStep)"
+          >
+            <app-icon name="left" />
+          </button>
+          <span aria-live="polite">Rows {{ rowStart() + 1 }}–{{ rowStart() + rows().length }}</span>
+          <button
+            class="icon-button"
+            type="button"
+            aria-label="Next rows"
+            [disabled]="rowStart() + rowStep >= result.rows"
+            (click)="rowStart.set(rowStart() + rowStep)"
+          >
+            <app-icon name="right" />
+          </button>
+        </div>
+      }
+      @if (result.columns > colStep) {
+        <div>
+          <button
+            class="icon-button"
+            type="button"
+            aria-label="Previous columns"
+            [disabled]="!colStart()"
+            (click)="colStart.set(colStart() - colStep)"
+          >
+            <app-icon name="left" />
+          </button>
+          <span aria-live="polite"
+            >Cols {{ colStart() + 1 }}–{{ colStart() + columns().length }}</span
+          >
+          <button
+            class="icon-button"
+            type="button"
+            aria-label="Next columns"
+            [disabled]="colStart() + colStep >= result.columns"
+            (click)="colStart.set(colStart() + colStep)"
+          >
+            <app-icon name="right" />
+          </button>
+        </div>
+      }
+    </nav>
+  }
+</details>
+<div class="model">
+  <app-icon name="layers" />Acoustic model <code>{{ result.model }}</code>
+</div>

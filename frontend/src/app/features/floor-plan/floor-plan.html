@@ -1,0 +1,99 @@
+<div class="tools">
+  <button
+    class="place"
+    type="button"
+    [attr.aria-pressed]="placing() && !full()"
+    [disabled]="full() || !room()"
+    (click)="placing.set(!placing())"
+  >
+    <app-icon [name]="placing() && !full() ? 'close' : 'plus'" />{{
+      placing() && !full() ? 'Cancel placement' : 'Place speaker'
+    }}
+  </button>
+  @if (selected() !== null) {
+    <button
+      type="button"
+      class="icon-button delete"
+      title="Remove selected speaker"
+      aria-label="Remove selected speaker"
+      (click)="deleteSelected()"
+    >
+      <app-icon name="remove" />
+    </button>
+  }
+  <div class="layers">
+    @for (
+      layer of [
+        { label: 'Heatmap', value: heat },
+        { label: 'Grid', value: grid },
+        { label: 'Stage', value: stage },
+      ];
+      track layer.label
+    ) {
+      <button
+        type="button"
+        [attr.aria-pressed]="layer.value()"
+        (click)="layer.value.set(!layer.value())"
+      >
+        <span></span>{{ layer.label }}
+      </button>
+    }
+  </div>
+</div>
+<div class="drawing">
+  <canvas
+    #plan
+    aria-label="Room plan. Edit speakers in the sidebar or use the listener coordinates below."
+    tabindex="0"
+    [class.placing]="placing() && !full()"
+    (pointerdown)="start($event)"
+    (pointermove)="dragTo($event)"
+    (pointerup)="end($event)"
+    (pointercancel)="end($event)"
+    (lostpointercapture)="end($event)"
+    (keydown.delete)="deleteSelected()"
+  ></canvas>
+  @if (!room()) {
+    <p>Enter valid room dimensions to view the plan.</p>
+  } @else if (placing() && !full()) {
+    <p>Tap inside the room to add a speaker</p>
+  } @else if (!layout().sources.length) {
+    <p>No speakers · No level data</p>
+  }
+</div>
+<div class="legend">
+  <label>Min dB<input type="number" step="any" [formControl]="bounds.controls.low" /></label>
+  <div class="scale">
+    <div class="gradient" [style.background]="gradient"></div>
+    @if (range(); as scale) {
+      <div class="ticks">
+        @for (tick of scale.ticks; track $index) {
+          <span>{{ tick | number: '1.0-2' }}</span>
+        }
+      </div>
+    } @else {
+      <div role="alert">Set min below max.</div>
+    }
+  </div>
+  <label>Max dB<input type="number" step="any" [formControl]="bounds.controls.high" /></label>
+</div>
+<div class="listener">
+  <div>
+    <h3><app-icon name="target" />Listener</h3>
+    <p>Interpolated estimate</p>
+  </div>
+  <strong>{{ level() === null ? '—' : (level() | number: '1.2-2') }} <span>dB</span></strong>
+  @for (axis of axes; track axis) {
+    <label
+      >{{ axis === 'x' ? 'X' : 'Y' }} (m)<input
+        #coord
+        [attr.aria-label]="'Listener ' + axis + ' in metres'"
+        type="number"
+        step="any"
+        [disabled]="!room()"
+        [value]="listener()[axis]"
+        (change)="position(axis, coord)"
+        (keydown.enter)="coord.blur()"
+    /></label>
+  }
+</div>

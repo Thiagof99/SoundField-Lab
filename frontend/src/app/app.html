@@ -1,0 +1,135 @@
+<header class="masthead">
+  <div class="wrap bar">
+    <div class="brand">
+      <img src="wave.svg" alt="" width="38" height="38" /><span>SoundField <b>Lab</b></span>
+    </div>
+    <div class="toolbar">
+      <button
+        type="button"
+        class="status"
+        [attr.data-connection]="connection()"
+        [attr.aria-label]="'Backend ' + connection().toLowerCase() + '. Recheck connection'"
+        [disabled]="connection() === 'Checking' || loading()"
+        (click)="checkConnection()"
+        title="Recheck backend connection"
+      >
+        <span class="dot"></span><span role="status">Backend {{ connection().toLowerCase() }}</span>
+        <app-icon name="refresh" />
+      </button>
+      <span class="divider"></span>
+      <button type="button" class="guide" (click)="guide.showModal()" aria-label="Quick guide">
+        <app-icon name="help" /><span>Quick guide</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <h1>Coverage planner</h1>
+      <p>Drag speakers to reposition them. Click the plan to move the listener.</p>
+    </div>
+    <div class="actions">
+      <button class="secondary" type="button" (click)="reset(true)">6 × 2 m example</button>
+      <button class="reset" type="button" (click)="reset()">
+        <app-icon name="reset" />Reset demo
+      </button>
+      <button
+        class="primary"
+        form="layout"
+        type="submit"
+        [disabled]="invalid() || loading() || connection() === 'Checking'"
+      >
+        @if (loading()) {
+          <app-icon class="spin" name="refresh" />Calculating…
+        } @else {
+          <app-icon name="play" />Calculate coverage
+        }
+      </button>
+    </div>
+  </div>
+  @if (error()) {
+    <div class="alert" role="alert">
+      <app-icon name="info" />{{ error() }}
+      @if (connection() !== 'Online') {
+        <button type="button" (click)="checkConnection()">Retry</button>
+      }
+    </div>
+  }
+  <div class="workspace">
+    <form id="layout" [formGroup]="form" (ngSubmit)="calculate()">
+      <app-layout-editor [form]="form" [(selected)]="selected" />
+    </form>
+    <section class="panel results" aria-labelledby="results" [attr.aria-busy]="loading()">
+      <div class="panel-head">
+        <app-icon name="wave" />
+        <h2 id="results">Floor plan</h2>
+        <span class="state" role="status" [class.stale]="stale() && !loading()">
+          @if (invalid()) {
+            Check inputs
+          } @else if (loading()) {
+            Calculating…
+          } @else if (stale()) {
+            <app-icon name="info" />Out of date
+          } @else if (last()) {
+            <app-icon name="check" />Calculated
+          } @else {
+            Awaiting calculation
+          }
+        </span>
+      </div>
+      <app-floor-plan
+        [layout]="layout()"
+        [coverage]="field()"
+        [stale]="stale()"
+        [(listener)]="listener"
+        [(selected)]="selected"
+        (place)="place($event)"
+        (move)="move($event)"
+        (remove)="remove($event)"
+      />
+      @if (last(); as snapshot) {
+        <app-coverage-results
+          [coverage]="snapshot.coverage"
+          [sourceCount]="snapshot.sourceCount"
+          [stale]="stale()"
+        />
+      }
+    </section>
+  </div>
+  <footer>
+    <app-icon name="info" />Estimated levels only. This free-field model excludes reflections,
+    interference and calibration.
+  </footer>
+</main>
+<dialog #guide aria-labelledby="guide-title">
+  <div class="panel-head">
+    <h2 id="guide-title">Quick guide</h2>
+    <button class="icon-button" aria-label="Close guide" (click)="guide.close()">
+      <app-icon name="close" />
+    </button>
+  </div>
+  <ol>
+    <li>
+      Set the room dimensions in metres. Columns run left to right and rows run top to bottom.
+    </li>
+    <li>
+      Position each source from the top-left corner. Its reference level is the estimated level at
+      one metre.
+    </li>
+    <li>
+      Use Place speaker to add one on the plan. Select a speaker to drag or delete it. Coverage
+      updates automatically after edits. Calculate coverage runs it immediately.
+    </li>
+    <li>
+      Click or drag the crosshair to measure an interpolated estimate. The nearest cell centre is
+      used at each wall. A dim field shows the previous calculation.
+    </li>
+    <li>
+      Adjust Min dB and Max dB to change the colours. Values outside this range use the nearest end
+      colour.
+    </li>
+    <li>A dash means no source data. Zero and negative values are valid levels in dB.</li>
+  </ol>
+</dialog>

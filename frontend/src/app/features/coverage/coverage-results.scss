@@ -1,0 +1,183 @@
+:host {
+  display: block;
+  padding: 12px var(--pad);
+}
+.metrics,
+.metric,
+.metric-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.metrics {
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.metric-title {
+  color: #bccadd;
+  font-size: 13px;
+}
+.metric-title app-icon {
+  color: #83acff;
+}
+.metric + .metric app-icon {
+  color: #65dfcc;
+}
+.reading {
+  font-size: 18px;
+  font-weight: 600;
+}
+.reading span {
+  font-size: 13px;
+  font-weight: 450;
+  color: #bccadd;
+}
+.stale-note {
+  color: #ffca76;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+}
+summary b {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 550;
+}
+summary b::before {
+  content: '▸';
+  margin-right: 9px;
+}
+details[open] summary b::before {
+  content: '▾';
+}
+.table-title,
+.table-title > span,
+.model,
+nav,
+nav div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.table-title {
+  margin: 12px 0;
+  justify-content: space-between;
+}
+.table-title span,
+.model,
+.empty,
+nav {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--muted);
+}
+i {
+  height: 3px;
+  width: 3px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.table-frame {
+  overflow: auto;
+  border-radius: 9px;
+  border: 1px solid #303b4b;
+}
+table {
+  border-collapse: collapse;
+  text-align: center;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  background: #111721;
+}
+th,
+td {
+  padding: 14px 10px;
+  white-space: nowrap;
+  height: 56px;
+}
+th {
+  font-size: 13px;
+  font-weight: 500;
+  color: #acbbcf;
+  background: #19212d;
+}
+thead th {
+  height: 44px;
+  padding: 9px;
+  background: #1e2735;
+}
+th:first-child {
+  width: 19%;
+}
+th app-icon {
+  vertical-align: middle;
+  width: 16px;
+}
+tbody tr {
+  border-top: 1px solid #2b3545;
+}
+td,
+th + th {
+  border-left: 1px solid #2b3545;
+}
+td {
+  font:
+    500 16px ui-monospace,
+    monospace;
+}
+.empty {
+  margin-bottom: 10px;
+}
+.model {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.model app-icon {
+  width: 16px;
+}
+code {
+  margin-left: auto;
+  background: #0e141e;
+  border: 1px solid #2b3545;
+  border-radius: 5px;
+  padding: 4px 9px;
+  font-size: 12px;
+  color: #c7d3e5;
+}
+nav {
+  justify-content: space-between;
+  margin-top: 15px;
+}
+nav div {
+  gap: 5px;
+}
+@media (max-width: 540px) {
+  .metrics {
+    gap: 8px 16px;
+  }
+  td,
+  th,
+  thead th {
+    font-size: 12px;
+    height: 45px;
+    padding: 9px 5px;
+  }
+  .table-title {
+    margin-top: 22px;
+  }
+  .table-title > span {
+    font-size: 12px;
+  }
+  .model {
+    margin-top: 20px;
+    gap: 6px;
+  }
+  code {
+    font-size: 11px;
+    margin-left: 0;
+  }
+}

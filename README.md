@@ -1,6 +1,6 @@
 # SoundField Lab
 
-SoundField Lab is an educational 2D sound coverage planner. The C++20 library estimates a free-field level at each cell centre. The local HTTP service exposes that library as JSON. Angular is planned for a later milestone.
+SoundField Lab is an educational 2D sound coverage planner. The Angular editor sends room and source settings to a local C++20 HTTP service. The C++ library estimates a free-field level at each cell centre and the editor displays the returned grid and statistics.
 
 These are **estimated relative levels**. The model assumes independent omnidirectional sources, spherical spreading and a one-metre minimum distance. It omits reflections, interference, phase and calibration. Do not use the estimates for safety assessments or professional acoustic predictions.
 
@@ -22,7 +22,7 @@ cmake --build build/release --parallel 1
 ctest --test-dir build/release --output-on-failure --no-tests=error
 ```
 
-The standalone tests cover the toolchain, point acoustics, domain validation, coverage and HTTP. The HTTP test starts its own server on an available loopback port and joins its listener on exit. It needs permission to bind local sockets. Leave port 8080 free only for the manual examples below.
+The standalone tests cover the toolchain, point acoustics, domain validation, coverage and HTTP. The HTTP test starts its own server on an available loopback port and joins its listener on exit. It needs permission to bind local sockets. The local service uses port 8080 by default.
 
 ### Dependencies and offline builds
 
@@ -55,6 +55,45 @@ build/soundfield_server
 ```
 
 The process listens on `127.0.0.1:8080`. Stop it with Ctrl+C. To change the port, use `build/soundfield_server --port 8090` and adjust the URLs below. The listener stays on IPv4 loopback. Four worker threads can handle separate connections while each individual calculation stays sequential.
+
+## Run the Angular planner and C++ service together
+
+Use Node.js 24.21.0 and npm 11.19.0 to match the verified environment, or check the [Angular compatibility table](https://angular.dev/reference/versions) for other supported Node versions. The [frontend package](frontend/package.json) pins Angular 22.3.4 and CLI 22.3.2. The npm scripts use the local CLI.
+
+**Terminal 1** — After the Debug build above, start the backend from the repository root and leave it running.
+
+```bash
+build/soundfield_server
+```
+
+**Terminal 2** — From the repository root, install the locked dependencies and start the development server. Repeat `npm ci` after lockfile changes or for a clean install.
+
+```bash
+cd frontend
+npm ci
+npm start
+```
+
+Open [the planner](http://127.0.0.1:4200/). The 20 × 12 m demo automatically calculates a 160 × 96 grid with two speakers. If the backend starts late, use the connection button to recheck it. Stop each server with Ctrl+C in its terminal.
+
+- Drag a speaker, edit the sidebar or choose **Place speaker** and tap inside the room. Valid edits recalculate after 350 ms of inactivity. **Calculate coverage** submits immediately. A dimmed field represents the previous layout.
+- Click the plan or drag the listener to read a bilinearly interpolated estimate from the grid. The default listener at (10, 8) reads approximately 75.16 dB. The outermost samples extend to the walls.
+- **Min dB** and **Max dB** adjust the colour scale. The listener and the collapsible **Cell levels** table retain the original data. A dash indicates missing data.
+- **6 × 2 m example** loads the reference grid with a 77.70 dB minimum and 90.00 dB maximum. **Reset demo** restores the two-speaker scene.
+
+The [development proxy](frontend/src/proxy.conf.json) forwards `/api/**` to `http://127.0.0.1:8080`. If you change the backend port, update the proxy target and restart `npm start`.
+
+### Frontend tests and production build
+
+Run these commands from the repository root after installing the dependencies. The Vitest suite uses jsdom and Angular's HTTP testing backend. Neither server needs to be running.
+
+```bash
+cd frontend
+npm test
+npm run build
+```
+
+The production build writes static assets to `frontend/dist/soundfield-lab/browser/`. The development proxy runs only with `ng serve`. A production host would need to serve the assets and forward same-origin `/api/` requests to the C++ service.
 
 ## Exercise the API with curl
 
@@ -125,6 +164,7 @@ Use JSON integer literals from 1 through 256 for `columns` and `rows`. Decimal a
 
 ## Project documents
 
+- [Frontend walkthrough and learning exercises](docs/FRONTEND_WALKTHROUGH.md)
 - [Engineering review and API decisions](docs/BACKEND_REVIEW.md)
 - [Project specification](docs/PROJECT_SPEC.md)
 - [Engineering conventions](AGENTS.md)

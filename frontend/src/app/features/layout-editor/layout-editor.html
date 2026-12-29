@@ -1,0 +1,149 @@
+<section class="panel" aria-labelledby="room-title">
+  <div class="panel-head">
+    <app-icon name="room" />
+    <h2 id="room-title">Room configuration</h2>
+  </div>
+  <div class="room-fields">
+    @for (field of roomFields(); track field.name) {
+      <div>
+        <label [for]="field.name">{{ field.label }}</label>
+        <div class="input">
+          <input
+            type="number"
+            [id]="field.name"
+            [formControl]="field.control"
+            [step]="field.unit ? 'any' : '1'"
+            required
+            [attr.aria-invalid]="field.control.invalid"
+            [attr.aria-describedby]="field.control.invalid ? field.name + '-error' : null"
+          />
+          @if (field.unit) {
+            <span>{{ field.unit }}</span>
+          }
+        </div>
+        @if (field.control.invalid) {
+          <small [id]="field.name + '-error'">{{
+            field.unit
+              ? 'Enter more than 0 and up to 1,000 m.'
+              : 'Enter a whole number from 1 to 256.'
+          }}</small>
+        }
+      </div>
+    }
+  </div>
+</section>
+<section class="panel sources" aria-labelledby="sources-title">
+  <div class="panel-head">
+    <app-icon name="speaker" />
+    <h2 id="sources-title">Sound sources</h2>
+    <span class="count">{{ sources().length }} / {{ maxSources }}</span>
+    <button
+      #addButton
+      type="button"
+      class="add"
+      (click)="add()"
+      [disabled]="sources().length >= maxSources"
+    >
+      <app-icon name="plus" />Add source
+    </button>
+  </div>
+  @for (source of sources().controls; track source; let i = $index) {
+    @let issue = issues(form(), i);
+    @let id = source.controls.id;
+    <fieldset [class.selected]="selected() === i" (focusin)="selected.set(i)">
+      <legend class="sr-only">Source {{ i + 1 }}</legend>
+      <div class="identity">
+        <button
+          type="button"
+          class="ordinal"
+          [attr.aria-label]="'Select speaker ' + id.value"
+          [attr.aria-pressed]="selected() === i"
+          (click)="selected.set(i)"
+        >
+          {{ i + 1 < 10 ? '0' : '' }}{{ i + 1 }}
+        </button>
+        <div class="identifier">
+          <label [for]="'id-' + i">Source ID</label>
+          <input
+            #sourceId
+            [id]="'id-' + i"
+            [formControl]="id"
+            required
+            autocomplete="off"
+            [attr.aria-invalid]="id.invalid || issue.duplicate"
+            [attr.aria-describedby]="id.invalid || issue.duplicate ? 'id-error-' + i : null"
+          />
+        </div>
+        <button
+          type="button"
+          class="icon-button remove"
+          [attr.aria-label]="'Remove source ' + (i + 1)"
+          (click)="remove(i)"
+        >
+          <app-icon name="remove" />
+        </button>
+      </div>
+      @if (id.invalid || issue.duplicate) {
+        <small [id]="'id-error-' + i">{{
+          issue.duplicate ? 'Use a unique source ID.' : 'Enter a source ID.'
+        }}</small>
+      }
+      <div class="source-fields">
+        @for (
+          field of [
+            {
+              key: 'x',
+              label: 'X position',
+              control: source.controls.xM,
+              outside: issue.xOutside,
+              unit: 'm',
+              hint: 'Use 0 to room width.',
+            },
+            {
+              key: 'y',
+              label: 'Y position',
+              control: source.controls.yM,
+              outside: issue.yOutside,
+              unit: 'm',
+              hint: 'Use 0 to room depth.',
+            },
+            {
+              key: 'level',
+              label: 'Level at 1 m',
+              control: source.controls.referenceLevelDb,
+              outside: false,
+              unit: 'dB',
+              hint: 'Use 0 to 120 dB.',
+            },
+          ];
+          track field.key
+        ) {
+          @let invalid = field.control.invalid || field.outside;
+          <div>
+            <label [for]="field.key + '-' + i">{{ field.label }}</label>
+            <div class="input">
+              <input
+                type="number"
+                step="any"
+                [id]="field.key + '-' + i"
+                [formControl]="field.control"
+                required
+                [attr.aria-invalid]="invalid"
+                [attr.aria-describedby]="invalid ? field.key + '-error-' + i : null"
+              />
+              <span>{{ field.unit }}</span>
+            </div>
+            @if (invalid) {
+              <small [id]="field.key + '-error-' + i">{{ field.hint }}</small>
+            }
+          </div>
+        }
+      </div>
+    </fieldset>
+  } @empty {
+    <p class="empty">No sources. Calculating will return a grid with no level data.</p>
+  }
+  @if (sources().length >= maxSources) {
+    <p class="empty">Maximum of 32 sources reached.</p>
+  }
+</section>
