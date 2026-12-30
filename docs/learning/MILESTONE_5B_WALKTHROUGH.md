@@ -4,10 +4,10 @@ Este guia acompanha um experimento de engenharia de software. As leituras em dB 
 
 ## Ordem de leitura sugerida
 
-1. Execute o [roteiro com pouca memória](../README.md#running-with-limited-ram). Abra **Projects → Reference room** e confira as seis células na tabela **Cell levels**.
-2. Siga os dados nos [tipos de domínio](../backend/include/soundfield/types.hpp), em [coverage.cpp](../backend/src/domain/coverage.cpp) e nos [testes de ambiente](../backend/tests/environment_test.cpp).
-3. Abra **L-shaped room**. Leia [geometry.cpp](../backend/src/domain/geometry.cpp) com a planta à vista. Depois examine [propagation.cpp](../backend/src/domain/propagation.cpp) com **Reflections** carregado.
-4. Acompanhe uma alteração do formulário em [Workspace](../frontend/src/app/project/workspace.ts), [App](../frontend/src/app/app.ts), [SoundfieldApi](../frontend/src/app/core/api/soundfield-api.ts) e [routes.cpp](../backend/src/http/routes.cpp).
+1. Execute o [roteiro com pouca memória](../../README.md#local-development). Abra **Projects → Reference room** e confira as seis células na tabela **Cell levels**.
+2. Siga os dados nos [tipos de domínio](../../backend/include/soundfield/types.hpp), em [coverage.cpp](../../backend/src/domain/coverage.cpp) e nos [testes de ambiente](../../backend/tests/environment_test.cpp).
+3. Abra **L-shaped room**. Leia [geometry.cpp](../../backend/src/domain/geometry.cpp) com a planta à vista. Depois examine [propagation.cpp](../../backend/src/domain/propagation.cpp) com **Reflections** carregado.
+4. Acompanhe uma alteração do formulário em [Workspace](../../frontend/src/app/project/workspace.ts), [App](../../frontend/src/app/app.ts), [SoundfieldApi](../../frontend/src/app/core/api/soundfield-api.ts) e [routes.cpp](../../backend/src/http/routes.cpp).
 5. Leia as seções de histórico e armazenamento. Exporte um projeto e compare o arquivo com o corpo do POST na aba Network.
 6. Termine com o Canvas, a textura WebGL e os testes. Tente prever quais operações alteram a revisão acústica antes de testar na interface.
 
@@ -42,7 +42,7 @@ Os novos campos de `Source` têm valores padrão. A inicialização antiga com i
 
 ## 3. Domínio e transporte
 
-Leia [json.cpp](../backend/src/http/json.cpp) e [validation.cpp](../backend/src/domain/validation.cpp) lado a lado. O primeiro verifica se a mensagem tem os tipos certos, se as contagens cabem em `int` e se os arrays respeitam limites antes de copiá-los. O segundo determina se a cena faz sentido para o cálculo. Um número JSON válido ainda pode representar uma parede de comprimento zero.
+Leia [json.cpp](../../backend/src/http/json.cpp) e [validation.cpp](../../backend/src/domain/validation.cpp) lado a lado. O primeiro verifica se a mensagem tem os tipos certos, se as contagens cabem em `int` e se os arrays respeitam limites antes de copiá-los. O segundo determina se a cena faz sentido para o cálculo. Um número JSON válido ainda pode representar uma parede de comprimento zero.
 
 `calculate_coverage` devolve `std::variant<CoverageResult, ValidationError>`. A rota transforma uma falha esperada em HTTP 400. Em uma resposta de sucesso, cada `std::optional<double>` vazio vira `null`. Um ponto sem caminho válido é um resultado possível. Uma sala autointersectante é erro de entrada. Essa distinção permite exibir regiões vazias sem tratar o projeto inteiro como inválido.
 
@@ -109,7 +109,7 @@ Para caixas, `intercepts` recorta o intervalo paramétrico do raio nos eixos X e
 
 ## 11. Coordenadas, zoom e calibração
 
-Em [viewport.ts](../frontend/src/app/features/floor-plan/viewport.ts), `fitRoom` fornece o retângulo-base em pixels CSS por meio de `geometry.ts`. `transform` aplica o zoom e a translação. `toRoom` inverte a transformação usando o retângulo já transformado. `getBoundingClientRect` fornece a origem local do ponteiro.
+Em [viewport.ts](../../frontend/src/app/features/floor-plan/viewport.ts), `fitRoom` fornece o retângulo-base em pixels CSS por meio de `geometry.ts`. `transform` aplica o zoom e a translação. `toRoom` inverte a transformação usando o retângulo já transformado. `getBoundingClientRect` fornece a origem local do ponteiro.
 
 ```text
 pixel = origem + (metros / dimensão) × tamanho
@@ -119,7 +119,7 @@ offsetNovo = cursor + (offsetAntigo − cursor) × zoomNovo / zoomAntigo
 
 A terceira equação mantém sob o cursor o ponto que já estava ali. No gesto de pinça, o centro dos dedos também se desloca. Aplicamos zoom nesse centro e depois a diferença entre os dois centros. O DPR entra apenas quando alocamos o bitmap e configuramos a transformação do contexto.
 
-Em [image.ts](../frontend/src/app/project/image.ts), `calibrated` ancora o primeiro ponto A. Se a distância medida entre A e B é 5 m e a distância conhecida é 4 m, o fator é 0,8. Uma imagem de 20 m passa a medir 16 m. A origem também muda segundo `O' = A + 0,8(O−A)`. A rotação permanece. Essa calibração supõe escala uniforme e uma planta sem perspectiva.
+Em [image.ts](../../frontend/src/app/project/image.ts), `calibrated` ancora o primeiro ponto A. Se a distância medida entre A e B é 5 m e a distância conhecida é 4 m, o fator é 0,8. Uma imagem de 20 m passa a medir 16 m. A origem também muda segundo `O' = A + 0,8(O−A)`. A rotação permanece. Essa calibração supõe escala uniforme e uma planta sem perspectiva.
 
 ## 12. Diretividade horizontal
 
@@ -162,11 +162,11 @@ Um teste independente coloca fonte e receptor no centro de um quadrado de 4 m. A
 
 Considere N células, S fontes, V vértices, O objetos e R refletores candidatos. A validação de simplicidade custa O(V²) e a duplicidade de IDs custa O(S²). No retângulo original o custo é O(NS). Um trecho comum em sala recortada custa O(V + O). Se o raio encontra muitos vértices, a checagem de intervalos pode chegar a O(V²). Para as reflexões há até R candidatos, dois trechos por candidato e busca linear entre pontos já usados. Um limite conservador para o laço principal é O(NS(1 + R)(1 + V² + O + R)), além da máscara por célula.
 
-O orçamento operacional da [especificação](PROJECT_SPEC.md#10-milestone-5b-extension) usa uma estimativa mais simples e recusa pedidos acima de 12 milhões de unidades antes da alocação. Ele é uma política de admissão, sem garantia de tempo. A grade custa O(N) em memória. O vetor de espelhos é montado uma vez por requisição. Os intervalos e os pontos de reflexão temporários cabem em arrays de tamanho fixo.
+O orçamento operacional da [especificação](../PROJECT_SPEC.md#10-milestone-5b-extension) usa uma estimativa mais simples e recusa pedidos acima de 12 milhões de unidades antes da alocação. Ele é uma política de admissão, sem garantia de tempo. A grade custa O(N) em memória. O vetor de espelhos é montado uma vez por requisição. Os intervalos e os pontos de reflexão temporários cabem em arrays de tamanho fixo.
 
 ## 16. Componentes standalone
 
-A inicialização continua em `frontend/src/main.ts`. Cada componente declara as dependências de seu template. `LayoutEditor` mantém os campos de sala e fontes. [Properties](../frontend/src/app/features/environment/properties.ts) mostra parâmetros globais e os do item selecionado. [ProjectBar](../frontend/src/app/project/project-bar.ts) gerencia a biblioteca local. [FloorPlan](../frontend/src/app/features/floor-plan/floor-plan.ts) traduz eventos da superfície e agenda a renderização. `CoverageResults` conserva a tabela paginada.
+A inicialização continua em `frontend/src/main.ts`. Cada componente declara as dependências de seu template. `LayoutEditor` mantém os campos de sala e fontes. [Properties](../../frontend/src/app/features/environment/properties.ts) mostra parâmetros globais e os do item selecionado. [ProjectBar](../../frontend/src/app/project/project-bar.ts) gerencia a biblioteca local. [FloorPlan](../../frontend/src/app/features/floor-plan/floor-plan.ts) traduz eventos da superfície e agenda a renderização. `CoverageResults` conserva a tabela paginada.
 
 O bloco `@defer` só solicita o código de `View3d` quando o usuário pede a visualização. O `@if` externo remove o componente ao voltar ao 2D. Essa diferença é importante. Esconder o elemento com CSS manteria os recursos de GPU e observadores alocados.
 
@@ -196,7 +196,7 @@ A consulta de trajetos espera 220 ms, lê o índice selecionado e envia somente 
 
 Os controles reativos possuem as entradas editáveis da sala e das fontes. Os sinais de `Workspace` possuem ambiente, ouvinte, nome, fundo e preferências. `requestFrom` cria um valor de transporte somente quando a edição está válida. Uma caixa numérica vazia produz `null` durante a digitação. No DTO de resultado, `null` significa ausência de estimativa. Não convém confundir esses dois usos.
 
-A seleção de fonte, vértice ou superfície é mutuamente exclusiva por meio de `select`. A câmera e os pontos ainda não confirmados vivem em `FloorPlan` e [Tools](../frontend/src/app/features/environment/tools.ts). Por exemplo, **Room** acumula pontos em `draft`. Fechar a sala valida o conjunto antes de substituir o contorno. Cancelar descarta o rascunho sem editar a geometria confirmada.
+A seleção de fonte, vértice ou superfície é mutuamente exclusiva por meio de `select`. A câmera e os pontos ainda não confirmados vivem em `FloorPlan` e [Tools](../../frontend/src/app/features/environment/tools.ts). Por exemplo, **Room** acumula pontos em `draft`. Fechar a sala valida o conjunto antes de substituir o contorno. Cancelar descarta o rascunho sem editar a geometria confirmada.
 
 ## 21. Desfazer e refazer
 
@@ -208,7 +208,7 @@ As entradas compartilham os objetos que permaneceram imutáveis. O código cria 
 
 ## 22. Arquivos de projeto e validação em execução
 
-Consulte [project.ts](../frontend/src/app/project/project.ts). `Project` inclui `version: 1`, nome, layout, ambiente, ouvinte, preferências e imagem opcional. `scene` constrói exemplos independentes. `parseProject` verifica versão, limites, unicidade de IDs, números finitos, tipos, geometria e metadados antes de instalar o projeto.
+Consulte [project.ts](../../frontend/src/app/project/project.ts). `Project` inclui `version: 1`, nome, layout, ambiente, ouvinte, preferências e imagem opcional. `scene` constrói exemplos independentes. `parseProject` verifica versão, limites, unicidade de IDs, números finitos, tipos, geometria e metadados antes de instalar o projeto.
 
 ```ts
 const p = scene(3);
@@ -221,7 +221,7 @@ As verificações do cabeçalho PNG ou JPEG leem até 256 KiB antes de solicitar
 
 ## 23. IndexedDB
 
-[storage.ts](../frontend/src/app/project/storage.ts) abre a base local `soundfield-lab`, com a coleção `projects`. As chaves `project:` seguidas do nome separam os projetos do rascunho `@draft`. Um temporizador de 1,4 s reúne edições antes de gravar o rascunho válido. O botão de restauração deixa a decisão com o usuário.
+[storage.ts](../../frontend/src/app/project/storage.ts) abre a base local `soundfield-lab`, com a coleção `projects`. As chaves `project:` seguidas do nome separam os projetos do rascunho `@draft`. Um temporizador de 1,4 s reúne edições antes de gravar o rascunho válido. O botão de restauração deixa a decisão com o usuário.
 
 O sucesso de uma operação individual ainda pode ser seguido pelo aborto da transação. A Promise de gravação é resolvida em `tx.oncomplete` e a conexão fecha no `finally`. A renomeação adiciona a nova chave e remove a antiga dentro da mesma transação de escrita. Uma colisão ao adicionar aborta a mudança. A biblioteca mostra falhas de armazenamento e oferece exportação local.
 
@@ -229,17 +229,17 @@ Dados locais pertencem à origem. Alterar porta ou trocar `127.0.0.1` por `local
 
 ## 24. Canvas 2D
 
-[scene.ts](../frontend/src/app/features/floor-plan/scene.ts) compõe sala, fundo, campo colorido, grade, superfícies, cones, trajetos, marcadores e pontos de desenho. O Canvas exibe conteúdo imediato. Para selecionar, o controlador converte o ponteiro em metros e testa a distância até os elementos. Um segmento usa a projeção limitada a [0,1]. A posição de um objeto arrastado é obtida do deslocamento em relação à origem do gesto. Isso evita acumular erros de pequenos deslocamentos.
+[scene.ts](../../frontend/src/app/features/floor-plan/scene.ts) compõe sala, fundo, campo colorido, grade, superfícies, cones, trajetos, marcadores e pontos de desenho. O Canvas exibe conteúdo imediato. Para selecionar, o controlador converte o ponteiro em metros e testa a distância até os elementos. Um segmento usa a projeção limitada a [0,1]. A posição de um objeto arrastado é obtida do deslocamento em relação à origem do gesto. Isso evita acumular erros de pequenos deslocamentos.
 
-A indexação linear é `linha × colunas + coluna`. Os níveis estão nos centros das células. [geometry.ts](../frontend/src/app/features/floor-plan/geometry.ts) converte uma posição normalizada em `u × colunas − 0,5` e `v × linhas − 0,5`, limita os índices e interpola primeiro em X, depois em Y. Uma amostra ausente com peso positivo torna a leitura indisponível. O mapa usa o mesmo procedimento. Interpolar dB é uma operação de visualização. Somar energia de fontes é uma operação diferente, executada no servidor.
+A indexação linear é `linha × colunas + coluna`. Os níveis estão nos centros das células. [geometry.ts](../../frontend/src/app/features/floor-plan/geometry.ts) converte uma posição normalizada em `u × colunas − 0,5` e `v × linhas − 0,5`, limita os índices e interpola primeiro em X, depois em Y. Uma amostra ausente com peso positivo torna a leitura indisponível. O mapa usa o mesmo procedimento. Interpolar dB é uma operação de visualização. Somar energia de fontes é uma operação diferente, executada no servidor.
 
-[heatmap.ts](../frontend/src/app/features/floor-plan/heatmap.ts) gera uma imagem limitada a 512 por eixo. Uma mudança na câmera reaproveita essa imagem. `ResizeObserver` acompanha o tamanho CSS. `pixelRatio` limita o fator a 2 e considera um orçamento de 2,5 milhões de pixels e 4096 por eixo. Os manipuladores de ponteiro usam captura para receber o final do arraste mesmo fora do elemento.
+[heatmap.ts](../../frontend/src/app/features/floor-plan/heatmap.ts) gera uma imagem limitada a 512 por eixo. Uma mudança na câmera reaproveita essa imagem. `ResizeObserver` acompanha o tamanho CSS. `pixelRatio` limita o fator a 2 e considera um orçamento de 2,5 milhões de pixels e 4096 por eixo. Os manipuladores de ponteiro usam captura para receber o final do arraste mesmo fora do elemento.
 
 ## 25. WebGL
 
-O renderizador em [renderer.ts](../frontend/src/app/features/view3d/renderer.ts) usa WebGL nativo e projeção ortográfica. O vertex shader centraliza o piso, normaliza pela dimensão maior, aplica rotação no plano, inclinação, zoom e deslocamento. O fragment shader escolhe a cor do objeto ou amostra a textura. O teste de profundidade decide qual face aparece.
+O renderizador em [renderer.ts](../../frontend/src/app/features/view3d/renderer.ts) usa WebGL nativo e projeção ortográfica. O vertex shader centraliza o piso, normaliza pela dimensão maior, aplica rotação no plano, inclinação, zoom e deslocamento. O fragment shader escolhe a cor do objeto ou amostra a textura. O teste de profundidade decide qual face aparece.
 
-[mesh.ts](../frontend/src/app/features/view3d/mesh.ts) gera as paredes como pares de triângulos. Uma coluna é aproximada por um polígono para desenho. No cálculo C++ a distância radial continua sendo a de um círculo. As alturas dos objetos são proporcionais ao tamanho da cena para facilitar a leitura. Não há terceira coordenada na propagação acústica.
+[mesh.ts](../../frontend/src/app/features/view3d/mesh.ts) gera as paredes como pares de triângulos. Uma coluna é aproximada por um polígono para desenho. No cálculo C++ a distância radial continua sendo a de um círculo. As alturas dos objetos são proporcionais ao tamanho da cena para facilitar a leitura. Não há terceira coordenada na propagação acústica.
 
 ## 26. Texturas, buffers e recursos gráficos
 
@@ -251,7 +251,7 @@ Ao voltar ao 2D, `DestroyRef` encerra o observador e `dispose` libera buffer, te
 
 ## 27. Comunicação entre cliente e servidor
 
-Na aba Network, observe `GET /api/v1/health`, `POST /api/v1/coverage` e, opcionalmente, `POST /api/v1/paths`. O proxy de desenvolvimento encaminha as URLs relativas. [contracts.ts](../frontend/src/app/core/api/contracts.ts) confere o modelo, a resolução, o tamanho do vetor, os valores finitos e os extremos. No modo avançado, células nulas são permitidas onde a geometria pode mascarar o resultado. O cliente também rejeita respostas de trajetos com coordenadas inválidas.
+Na aba Network, observe `GET /api/v1/health`, `POST /api/v1/coverage` e, opcionalmente, `POST /api/v1/paths`. O proxy de desenvolvimento encaminha as URLs relativas. [contracts.ts](../../frontend/src/app/core/api/contracts.ts) confere o modelo, a resolução, o tamanho do vetor, os valores finitos e os extremos. No modo avançado, células nulas são permitidas onde a geometria pode mascarar o resultado. O cliente também rejeita respostas de trajetos com coordenadas inválidas.
 
 O serviço antigo pode responder à verificação de saúde sem conhecer os modos novos. Após recompilar, reinicie o executável. Se o cliente observar um modelo de resposta incompatível, mantém o último resultado utilizável e indica erro. Em uma interrupção de rede, as edições continuam locais.
 
@@ -259,7 +259,7 @@ O serviço antigo pode responder à verificação de saúde sem conhecer os modo
 
 - Mantenha um único servidor de desenvolvimento e uma aba do planejador. Compile e teste em série. `NG_BUILD_MAX_WORKERS=1` e `VITEST_MAX_WORKERS=1` reduzem concorrência. O limite de heap do Node não cobre o Chrome, buffers nativos nem todos os processos auxiliares.
 - Para cenários complexos, comece em 80 × 48 e desative **Automatic calculation**. Dobrar ambos os eixos quadruplica o número de receptores. Aumentar o zoom não tem esse efeito.
-- Use `free -h`, `swapon --show` e `/proc/pressure/memory` para observar o sistema. O log de OOM identifica uma intervenção do kernel. Isoladamente, ele não identifica a causa de todos os travamentos.
+- Use `free -h`, `swapon --show` e `/proc/pressure/memory` para observar o sistema.
 - A soma de memória residente de processos pode incluir páginas compartilhadas várias vezes. O menor valor de memória disponível observado por amostragem também não equivale a uma medição do pico de um aplicativo.
 
 ## 29. Estratégia de testes
@@ -274,7 +274,7 @@ O serviço antigo pode responder à verificação de saúde sem conhecer os modo
 
 O navegador real complementa os testes em jsdom. Na verificação integrada, uma cena em L com parede, caixa e coluna retornou um caminho direto e quatro reflexões para o par selecionado. A calibração de 5 m para 4 m produziu largura de 16 m. A captura de tela gerou avisos de leitura de pixels do driver. Esses dados descrevem uma execução observada, sem pretensão de benchmark.
 
-## 30. Limitações, próximos estudos e perguntas de entrevista
+## 30. Limitações, próximos estudos e perguntas de revisão
 
 A perda de inserção por material é ilustrativa. A geometria usa precisão finita, tolerância absoluta e polígonos simples sem furos. Paredes internas podem transmitir som com uma perda fixa. Uma reflexão usa um único refletor plano. O modelo desconsidera fase, difração, dependência de frequência, múltiplos saltos, ar, absorção distribuída e reverberação. A malha de cores pode suavizar uma transição brusca entre duas células válidas. A leitura do ouvinte depende da resolução. Evite interpretar essas estimativas como previsão profissional ou nível sonoro seguro.
 

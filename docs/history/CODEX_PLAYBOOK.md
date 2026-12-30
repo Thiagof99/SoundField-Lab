@@ -1,4 +1,4 @@
-# Codex playbook — from scaffold to interview
+# Codex playbook — from scaffold to technical demonstration
 
 Run Codex from the repository root. Use English prompts to practise technical communication. For each milestone, inspect the plan, approve only relevant changes, run or witness tests, inspect the diff, and commit manually if satisfied. Use `/plan`, `/diff`, `/review`, `/status`, and `/model` as available in your installed client.
 
@@ -48,7 +48,7 @@ Learning check: explain one genuine issue from the review and how you verified t
 
 > Propose a simple deterministic low-coverage recommendation based on coverage grid values. Specify measurable success criteria, safety limitations, and tests. Distinguish this heuristic from real AI. If you recommend an AI model, compare it against the heuristic, describe evaluation, privacy, cost and failure modes, and do not call an external AI service without my approval.
 
-## Interview preparation
+## Technical demonstration
 
 Prepare a 3–5 minute demonstration in English:
 

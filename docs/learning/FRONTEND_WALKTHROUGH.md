@@ -1,12 +1,12 @@
 # Learning Angular with SoundField Lab
 
-> This walkthrough records the milestone 4 implementation. Milestone 5 added the interactive plan, changed the default scene and introduced debounced recalculation. See the [current controls](../README.md#run-the-angular-planner-and-c-service-together). Select **6 × 2 m example** for the original reference layout.
+> This walkthrough records the milestone 4 implementation. Milestone 5 added the interactive plan, changed the default scene and introduced debounced recalculation. See the [current controls](../../README.md#local-development). Select **6 × 2 m example** for the original reference layout.
 
-The planner keeps two things separate. The **form** holds what you are editing. The **result** records what the C++ engine calculated for a particular submission. To see why that distinction matters, run the [two terminals in the README](../README.md#run-the-angular-planner-and-c-service-together), add a second source and look at the source counts. The editor says two while the old result still says one. Choose **Calculate coverage** to bring them back into agreement.
+The planner keeps two things separate. The **form** holds what you are editing. The **result** records what the C++ engine calculated for a particular submission. To see why that distinction matters, run the [two terminals in the README](../../README.md#local-development), add a second source and look at the source counts. The editor says two while the old result still says one. Choose **Calculate coverage** to bring them back into agreement.
 
 ## Reading map
 
-All paths in this map start in [frontend/](../frontend/).
+All paths in this map start in [frontend/](../../frontend/).
 
 | File or directory | Responsibility |
 |---|---|
@@ -21,19 +21,19 @@ All paths in this map start in [frontend/](../frontend/).
 
 ## 1. Starting the application
 
-The browser loads the page containing `<app-root>`. The application builder uses [main.ts](../frontend/src/main.ts) as its entry point.
+The browser loads the page containing `<app-root>`. The application builder uses [main.ts](../../frontend/src/main.ts) as its entry point.
 
 ```ts
 bootstrapApplication(App, appConfig).catch((err) => console.error(err));
 ```
 
-Angular builds an application injector from [app.config.ts](../frontend/src/app/app.config.ts), creates `App` and renders its template into the matching element. Bootstrap returns a Promise. A failure to start belongs in that final `catch`. A refused coverage request happens later and has a separate, user-visible recovery path.
+Angular builds an application injector from [app.config.ts](../../frontend/src/app/app.config.ts), creates `App` and renders its template into the matching element. Bootstrap returns a Promise. A failure to start belongs in that final `catch`. A refused coverage request happens later and has a separate, user-visible recovery path.
 
 This is client-side rendering. The C++ executable can keep serving only its JSON API. The Angular development server supplies the page, scripts and styles. The production builder generates static files, so serving them later requires no Angular rendering process.
 
 ## 2. Standalone components and NgModules
 
-Open [app.ts](../frontend/src/app/app.ts) and examine its decorator.
+Open [app.ts](../../frontend/src/app/app.ts) and examine its decorator.
 
 ```ts
 imports: [ReactiveFormsModule, Icon, LayoutEditor, CoverageResults],
@@ -45,7 +45,7 @@ Older Angular code often uses an NgModule to group declarations, exports and imp
 
 ## 3. TypeScript contracts and runtime checks
 
-[contracts.ts](../frontend/src/app/core/api/contracts.ts) describes the [v1 API](PROJECT_SPEC.md#5-json-api-contract). `Room` and `SoundSource` compose a `CoverageRequest`. `HealthResponse` narrows status to `'ok'` and `ApiError` models the nested error envelope. The response keeps the backend's units and row-major representation.
+[contracts.ts](../../frontend/src/app/core/api/contracts.ts) describes the [v1 API](../PROJECT_SPEC.md#5-json-api-contract). `Room` and `SoundSource` compose a `CoverageRequest`. `HealthResponse` narrows status to `'ok'` and `ApiError` models the nested error envelope. The response keeps the backend's units and row-major representation.
 
 ```ts
 export interface CoverageResponse {
@@ -74,7 +74,7 @@ The boolean check runs in the browser. The predicate after the parameter list te
 
 ## 4. Dependency injection
 
-`provideHttpClient()` in the application configuration registers the HTTP infrastructure. In [soundfield-api.ts](../frontend/src/app/core/api/soundfield-api.ts), `private readonly http = inject(HttpClient)` resolves that dependency. In turn `App` resolves `inject(SoundfieldApi)`. Angular supplies these objects through its injector during construction.
+`provideHttpClient()` in the application configuration registers the HTTP infrastructure. In [soundfield-api.ts](../../frontend/src/app/core/api/soundfield-api.ts), `private readonly http = inject(HttpClient)` resolves that dependency. In turn `App` resolves `inject(SoundfieldApi)`. Angular supplies these objects through its injector during construction.
 
 This is similar to giving a C++ consumer a reference to an implementation chosen at composition time. Angular also manages the provider's lifetime. Calling `inject` in an arbitrary click handler would lack the normal construction-time injection context. The editor obtains `Injector` once and passes it explicitly when scheduling work from an event handler.
 
@@ -108,7 +108,7 @@ An Observable describes values over time and provides a subscription you can can
 
 ## 8. Reading the RxJS pipeline
 
-Follow a submission through `this.calculations` in [App](../frontend/src/app/app.ts). The inner pipeline is the lifetime of one calculation.
+Follow a submission through `this.calculations` in [App](../../frontend/src/app/app.ts). The inner pipeline is the lifetime of one calculation.
 
 ```ts
 return this.api.coverage(request).pipe(
@@ -156,7 +156,7 @@ protected readonly invalid = computed(() => this.status() !== 'VALID');
 
 ## 11. Reactive Forms and dynamic sources
 
-[layout-form.ts](../frontend/src/app/features/layout-editor/layout-form.ts) builds the control tree in TypeScript. A `FormControl` represents one field, a `FormGroup` gives controls fixed names and a `FormArray` holds a changing number of source groups.
+[layout-form.ts](../../frontend/src/app/features/layout-editor/layout-form.ts) builds the control tree in TypeScript. A `FormControl` represents one field, a `FormGroup` gives controls fixed names and a `FormArray` holds a changing number of source groups.
 
 ```ts
 columns: numeric(example.columns, 1, 256, true),
@@ -183,11 +183,11 @@ A coordinate can become invalid even when its input never changed. Shrink a 6 m 
 
 `App` constructs its form and subscriptions before calling `checkConnection()`. The first successful health check starts a calculation only if the example is untouched and there is no prior result. A user who starts typing during the check keeps control over submission. No DOM access is needed for this setup.
 
-[LayoutEditor](../frontend/src/app/features/layout-editor/layout-editor.ts) does need the DOM after adding or removing a group. Angular first has to render the updated `@for` loop. `afterNextRender` waits for that point. The `viewChildren` query then yields the current ID inputs, so focus can move to the newly added field, a remaining neighbour or the Add button when the list is empty. The native quick-guide dialog handles keyboard dismissal. Component destruction ends the subscriptions described in section 17.
+[LayoutEditor](../../frontend/src/app/features/layout-editor/layout-editor.ts) does need the DOM after adding or removing a group. Angular first has to render the updated `@for` loop. `afterNextRender` waits for that point. The `viewChildren` query then yields the current ID inputs, so focus can move to the newly added field, a remaining neighbour or the Add button when the list is empty. The native quick-guide dialog handles keyboard dismissal. Component destruction ends the subscriptions described in section 17.
 
 ## 13. Property and event binding
 
-Read the [editor template](../frontend/src/app/features/layout-editor/layout-editor.html) as a conversation between controls and the browser.
+Read the [editor template](../../frontend/src/app/features/layout-editor/layout-editor.html) as a conversation between controls and the browser.
 
 ```html
 <button
@@ -205,7 +205,7 @@ Brackets bind the actual boolean DOM property. Parentheses listen for an event a
 
 ## 14. Communication between parent and children
 
-[app.html](../frontend/src/app/app.html) passes a typed form to the editor and a calculated snapshot to the result display.
+[app.html](../../frontend/src/app/app.html) passes a typed form to the editor and a calculated snapshot to the result display.
 
 ```html
 <app-layout-editor [form]="form" />
@@ -226,7 +226,7 @@ The result child only reads the supplied data. It needs a separate source count 
 
 Angular 22 runs this app without Zone.js. A template read of a signal registers a dependency. Updating the signal or handling a bound event tells Angular to schedule work. The default OnPush strategy helps Angular skip unchanged components. The editor explicitly selects `ChangeDetectionStrategy.Eager` because resetting the parent's mutable form can preserve the same input reference. On the next check the editor also refreshes its source list and cross-field messages. A regression test verifies that resetting removes errors and reuses the original input.
 
-[CoverageResults](../frontend/src/app/features/coverage/coverage-results.ts) owns writable page offsets. Each `linkedSignal({ source: this.coverage, computation: () => 0 })` resets when the parent supplies a new result. Computed arrays give at most six row indices and four column indices.
+[CoverageResults](../../frontend/src/app/features/coverage/coverage-results.ts) owns writable page offsets. Each `linkedSignal({ source: this.coverage, computation: () => 0 })` resets when the parent supplies a new result. Computed arrays give at most six row indices and four column indices.
 
 ```html
 @let value = result.valuesDb[row * result.columns + col];
@@ -255,13 +255,13 @@ The header reports the latest observed connection state. There is no polling. Re
 
 Finite HTTP requests normally complete, while `form.valueChanges` and the submission subjects can live throughout the session. The outer subscriptions use `takeUntilDestroyed()` after the flattening operators so destruction tears down the active inner request too. `toSignal` also cleans up with the owning injection context.
 
-Try the cancellation test in [app.spec.ts](../frontend/src/app/app.spec.ts). It starts a request for 90 dB, edits the field to 91 while the request is pending and verifies `pending.cancelled`. The previous 90 dB result stays visible with a warning. Only a new successful request switches the maximum to 91.00. Unsubscribing prevents a late response from updating this page. It cannot guarantee that C++ stops work already underway.
+Try the cancellation test in [app.spec.ts](../../frontend/src/app/app.spec.ts). It starts a request for 90 dB, edits the field to 91 while the request is pending and verifies `pending.cancelled`. The previous 90 dB result stays visible with a warning. Only a new successful request switches the maximum to 91.00. Unsubscribing prevents a late response from updating this page. It cannot guarantee that C++ stops work already underway.
 
 ## 18. The development proxy and CORS
 
 An origin includes scheme, host and port. The dev server on port 4200 and the API on port 8080 therefore have different origins. Calling port 8080 directly from a browser would require appropriate cross-origin response headers, and a JSON POST would normally trigger a preflight.
 
-[angular.json](../frontend/angular.json) registers [proxy.conf.json](../frontend/src/proxy.conf.json) for `ng serve`.
+[angular.json](../../frontend/angular.json) registers [proxy.conf.json](../../frontend/src/proxy.conf.json) for `ng serve`.
 
 ```json
 {
@@ -275,9 +275,9 @@ The browser sends relative API requests to its own origin. The dev server forwar
 
 Run `npm test` in `frontend/`. The Angular CLI unit-test builder runs Vitest with jsdom. There are three useful levels of isolation.
 
-1. [layout-form.spec.ts](../frontend/src/app/features/layout-editor/layout-form.spec.ts) creates controls directly. It exercises inclusive edges, invalid numbers, source counts and cross-field changes without a browser or HTTP.
-2. [soundfield-api.spec.ts](../frontend/src/app/core/api/soundfield-api.spec.ts) uses a real service with a controlled HTTP backend. It checks method, URL, request body, shape validation, nulls, negative values and failures.
-3. [app.spec.ts](../frontend/src/app/app.spec.ts) mounts the actual component tree, dispatches input events and inspects the DOM. It covers loading, keyboard focus, validation messages, snapshot consistency, recovery, cancellation, pagination and destruction.
+1. [layout-form.spec.ts](../../frontend/src/app/features/layout-editor/layout-form.spec.ts) creates controls directly. It exercises inclusive edges, invalid numbers, source counts and cross-field changes without a browser or HTTP.
+2. [soundfield-api.spec.ts](../../frontend/src/app/core/api/soundfield-api.spec.ts) uses a real service with a controlled HTTP backend. It checks method, URL, request body, shape validation, nulls, negative values and failures.
+3. [app.spec.ts](../../frontend/src/app/app.spec.ts) mounts the actual component tree, dispatches input events and inspects the DOM. It covers loading, keyboard focus, validation messages, snapshot consistency, recovery, cancellation, pagination and destruction.
 
 Register the real HTTP providers first. The testing providers then replace the transport. The following lines come from the service test setup and health test.
 
@@ -303,8 +303,8 @@ In component tests `fixture.detectChanges()` synchronizes the rendered view with
 
 1. In a browser's Network panel, reload the planner. Find the GET to `/api/v1/health` and inspect `{"status":"ok"}`. The initial POST follows for the untouched example.
 2. Inspect the POST payload. It contains the 6 m by 2 m room, three columns, two rows and `main` at (1, 0.5) with a 90 dB reference. Room dimensions and coordinates can be fractional. The grid controls require integers, which the JSON serializer writes as integer literals for this range.
-3. The dev proxy forwards the request. [routes.cpp](../backend/src/http/routes.cpp) registers the endpoint and calls `calculate_coverage(parse_request(request.body))`. [json.cpp](../backend/src/http/json.cpp) checks transport types and representable ranges. [validation.cpp](../backend/src/domain/validation.cpp) checks the domain constraints independently of the client.
-4. [coverage.cpp](../backend/src/domain/coverage.cpp) calculates the grid. The route inspects the outcome and serializes a result or an error. A successful response includes the model, dimensions, six samples and extrema. A missing C++ optional becomes JSON `null`.
+3. The dev proxy forwards the request. [routes.cpp](../../backend/src/http/routes.cpp) registers the endpoint and calls `calculate_coverage(parse_request(request.body))`. [json.cpp](../../backend/src/http/json.cpp) checks transport types and representable ranges. [validation.cpp](../../backend/src/domain/validation.cpp) checks the domain constraints independently of the client.
+4. [coverage.cpp](../../backend/src/domain/coverage.cpp) calculates the grid. The route inspects the outcome and serializes a result or an error. A successful response includes the model, dimensions, six samples and extrema. A missing C++ optional becomes JSON `null`.
 5. The Angular service checks that response. The root stores it together with the submitted count and revision. The results component reads element `1 * 3 + 2` for the bottom-right cell, which displays 77.70 dB. All acoustics stay in C++.
 
 ### Exercises for a code review
