@@ -49,9 +49,11 @@ export class ProjectBar {
     if (this.w.dirty()) e.preventDefault();
   }
   async refresh() {
+    const session = this.w.session();
     try {
       this.keys.set(await this.storage.list());
     } catch {
+      if (session !== this.w.session()) return;
       this.status.set('Local storage unavailable. Use JSON export.');
     }
   }
@@ -82,6 +84,7 @@ export class ProjectBar {
     return parseProject(JSON.stringify(p));
   }
   async save(draft = false, copy = false) {
+    const session = this.w.session();
     try {
       const p = this.checked(),
         revision = this.w.editId();
@@ -97,6 +100,11 @@ export class ProjectBar {
       )
         return;
       await this.storage.save(p, draft);
+      // The library is shared, but save feedback belongs to the originating project.
+      if (session !== this.w.session()) {
+        await this.refresh();
+        return;
+      }
       if (!draft && revision === this.w.editId()) {
         if (copy) this.w.rename(p.name);
         this.w.dirty.set(false);
@@ -106,6 +114,7 @@ export class ProjectBar {
       else this.status.set('Earlier version saved. New changes are unsaved.');
       await this.refresh();
     } catch {
+      if (session !== this.w.session()) return;
       this.status.set('Save failed. Check settings, project size and local storage quota.');
     }
   }
@@ -141,6 +150,7 @@ export class ProjectBar {
       const text = await file.text();
       if (id === this.readId && session === this.w.session()) this.switch(parseProject(text), true);
     } catch (e) {
+      if (id !== this.readId || session !== this.w.session()) return;
       this.status.set(e instanceof Error ? e.message : 'Invalid file');
     }
   }

@@ -286,3 +286,43 @@ describe('Project persistence ordering', () => {
     expect(w.viewReset()).toBe(1);
   });
 });
+
+describe('Project notifications after switching layouts', () => {
+  it('does not label a fresh example as saved when the previous save resolves', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    const store = TestBed.inject(ProjectStorage);
+    vi.spyOn(store, 'save').mockResolvedValue(undefined);
+    vi.spyOn(store, 'list').mockResolvedValue(['project:' + bar.w.name()]);
+    const pending = bar.save();
+    bar.example(3);
+    await pending;
+    expect(bar.w.name()).toBe(scene(3).name);
+    expect(bar.status()).toBe('');
+    expect(bar.keys()).toContain('project:' + scene(0).name);
+  });
+
+  it('ignores a delayed draft save failure from the previous project', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    vi.spyOn(TestBed.inject(ProjectStorage), 'save').mockRejectedValue(new Error('Quota exceeded'));
+    const pending = bar.save(true);
+    bar.example(3);
+    await pending;
+    expect(bar.w.name()).toBe(scene(3).name);
+    expect(bar.status()).toBe('');
+  });
+
+  it('ignores a stale file read error after opening a valid example', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    const file = new File(['{}'], 'old.json');
+    Object.defineProperty(file, 'text', {
+      value: async () => {
+        throw Error('Old file read failed');
+      },
+    });
+    const pending = bar.upload(file);
+    bar.example(3);
+    await pending;
+    expect(bar.w.name()).toBe(scene(3).name);
+    expect(bar.status()).toBe('');
+  });
+});
