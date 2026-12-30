@@ -1,3 +1,4 @@
+#include <soundfield/acoustics.hpp>
 #include <soundfield/coverage.hpp>
 
 #include <array>
@@ -187,6 +188,25 @@ void large_varying_field()
     check_db("large field maximum", result.max_db, 100.000002204074, 1e-9);
 }
 
+void free_field_matches_point_model()
+{
+    CoverageRequest request{{1000, 1000}, {37, 19},
+        {{"quiet", {0, 0}, 0}, {"loud", {500, 500}, 120},
+         {"other", {953, 9}, 88.25}, {"disabled", {1000, 1000}, 120}}};
+    request.sources.back().enabled = false;
+    for (int pass = 0; pass < 2; ++pass) {
+        const auto result = calculate_valid(request);
+        for (int row = 0; row < 19; ++row) {
+            for (int col = 0; col < 37; ++col) {
+                const soundfield::Point p{(col + .5) * 1000 / 37, (row + .5) * 1000 / 19};
+                check_db("free field vs dB reference", result.values_db[row * 37 + col],
+                         soundfield::level_at(p, request.sources).value(), 1e-10);
+            }
+        }
+        request.sources[1].enabled = false;
+    }
+}
+
 void rejected_requests()
 {
     constexpr int extreme = std::numeric_limits<int>::max();
@@ -212,6 +232,7 @@ int main()
         empty_and_single_cell_grids();
         multiple_sources();
         largest_grid();
+        free_field_matches_point_model();
         large_varying_field();
         rejected_requests();
     } catch (const std::exception& error) {

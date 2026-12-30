@@ -2,7 +2,7 @@ import { CoverageResponse } from '../../core/api/contracts';
 import { demo } from '../layout-editor/layout-form';
 import { fitRoom, measure, sample, toPixel, toRoom } from './geometry';
 import { paintField } from './heatmap';
-import { markers } from './render';
+import { badgeTop, markers } from './render';
 
 const grid: CoverageResponse = {
   columns: 3,
@@ -73,4 +73,12 @@ describe('Grid display and measurement', () => {
     expect(Array.from(pixels.slice(-4))).toEqual([239, 57, 69, 255]);
     expect(valuesDb).toEqual([-10, null, 10, 20, 30, 40]);
   });
+});
+
+it('places the badge away from downward rotation handles and keeps it on screen', () => {
+  expect(badgeTop(120, 400, 70)).toBe(73);
+  expect(badgeTop(120, 400, -250)).toBe(73);
+  expect(badgeTop(120, 400, 0)).toBe(142);
+  expect(badgeTop(30, 400, 70)).toBe(52);
+  expect(badgeTop(380, 400)).toBe(333);
 });

@@ -77,7 +77,7 @@ function axis(ctx: Context, plot: Plot, metres: number, horizontal: boolean) {
     const text = Number(n.toPrecision(4)) + (n === metres ? ' m' : '');
     if (horizontal)
       ctx.fillText(text, x + offset, Math.min(y + height + 20, ctx.canvas.clientHeight - 5), 43);
-    else ctx.fillText(text, Math.max(34, x - 9), y + offset + 4, Math.max(32, x - 11));
+    else ctx.fillText(text, Math.max(29, x - 9), y + offset + 4, Math.max(32, x - 11));
   }
   if (length < 42) {
     label(metres, length);
@@ -96,11 +96,23 @@ function axis(ctx: Context, plot: Plot, metres: number, horizontal: boolean) {
   }
 }
 
-function badge(ctx: Context, p: Point, text: string, plot: Plot, highlight = false) {
+export function badgeTop(y: number, bottom: number, azimuth?: number) {
+  const handleBelow = azimuth !== undefined && Math.sin((azimuth * Math.PI) / 180) > 0.35;
+  return y >= 50 && (handleBelow || y + 48 > bottom) ? y - 47 : y + 22;
+}
+
+function badge(
+  ctx: Context,
+  p: Point,
+  text: string,
+  plot: Plot,
+  highlight = false,
+  azimuth?: number,
+) {
   ctx.font = '600 12px system-ui';
   const w = Math.min(ctx.measureText(text).width + 18, Math.max(72, plot.width * 0.47));
   const x = Math.max(3, Math.min(p.x - w / 2, plot.x + plot.width + 18 - w));
-  const y = p.y + 48 > plot.y + plot.height ? p.y - 47 : p.y + 22;
+  const y = badgeTop(p.y, plot.y + plot.height, azimuth);
   ctx.beginPath();
   ctx.roundRect(x, y, w, 24, 6);
   ctx.fillStyle = '#091323ed';
@@ -163,6 +175,7 @@ export function drawMarkers(
       (name || '?') + ' · ' + (speaker.enabled ? (referenceLevelDb ?? '—') + ' dB' : 'Muted'),
       plot,
       active,
+      active || speaker.beam < 360 ? speaker.azimuth : undefined,
     );
   }
   const { x, y } = listener;

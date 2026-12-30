@@ -1,4 +1,4 @@
-<div class="tools">
+<div class="tools" role="group" aria-label="Plan tools">
   <button type="button" (click)="three.set(!three())">
     {{ three() ? 'Back to 2D' : 'View 3D' }}
   </button>
@@ -7,7 +7,11 @@
       <button
         type="button"
         [class.place]="tool === 'Speaker'"
+        [class.extra]="
+          !expanded() && tool !== 'Select' && tool !== 'Speaker' && tool !== 'Listener'
+        "
         [attr.aria-pressed]="t.tool() === tool"
+        [hidden]="(tool === 'Calibrate' || tool === 'Image') && !w.background()"
         [disabled]="
           (tool === 'Speaker' && layout().sources.length >= 32) ||
           ((tool === 'Calibrate' || tool === 'Image') &&
@@ -21,10 +25,21 @@
     <button
       type="button"
       class="delete"
+      [class.extra]="
+        !expanded() && selected() === null && w.object() === null && w.vertex() === null
+      "
       [disabled]="selected() === null && w.object() === null && w.vertex() === null"
       (click)="deleteSelected()"
     >
       Delete
+    </button>
+    <button
+      class="more"
+      type="button"
+      [attr.aria-expanded]="expanded()"
+      (click)="expanded.set(!expanded())"
+    >
+      {{ expanded() ? 'Fewer tools' : 'More tools' }}
     </button>
   }
 </div>
@@ -39,7 +54,7 @@
         <span>{{ p.x | number: '1.0-2' }}, {{ p.y | number: '1.0-2' }} m</span>
       }
     </span>
-    <div class="layers">
+    <div class="layers" role="group" aria-label="Visible layers">
       <button
         type="button"
         title="Select a speaker to inspect direct and reflected paths"
@@ -122,7 +137,9 @@
   @defer (when three()) {
     <app-view3d [image]="image()" [stale]="stale()" (fallback)="three.set(false)" />
   } @placeholder {
-    <p>Loading WebGL…</p>
+    <p role="status">Loading WebGL…</p>
+  } @error {
+    <p role="alert">Could not load the 3D view. Return to 2D or refresh the page.</p>
   }
 }
 <div class="drawing" [hidden]="three()">
@@ -134,6 +151,7 @@
     (wheel)="zoom($event.deltaY < 0 ? 1.15 : 1 / 1.15, $event)"
     (pointerdown)="start($event)"
     (pointermove)="dragTo($event)"
+    (pointerleave)="pointer.set(null)"
     (pointerup)="end($event)"
     (pointercancel)="end($event)"
     (lostpointercapture)="end($event)"

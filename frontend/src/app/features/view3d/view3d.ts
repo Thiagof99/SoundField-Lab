@@ -72,11 +72,12 @@ export class View3d {
   readonly camera = signal(initial);
   readonly initial = initial;
   readonly pan = signal(false);
+  private readonly cones = computed(() => this.t.w.prefs().cones);
   readonly model = computed(() => ({
     layout: this.t.w.layout(),
     outline: this.t.outline(),
     objects: this.t.objects(),
-    cones: this.t.w.prefs().cones,
+    cones: this.cones(),
     listener: this.t.w.listener(),
   }));
   drag: { id: number; x: number; y: number; pan: boolean } | null = null;

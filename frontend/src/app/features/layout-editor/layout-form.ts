@@ -37,7 +37,10 @@ export function sourceGroup(source: SoundSource) {
     beam: numeric(source.beam ?? 360, 1, 360),
     offAxis: numeric(source.offAxis ?? 24, 0, 60),
     enabled: new FormControl(source.enabled ?? true, { nonNullable: true }),
-    id: new FormControl(source.id, { nonNullable: true, validators: Validators.required }),
+    id: new FormControl(source.id, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(256)],
+    }),
     xM: numeric(source.xM, 0, 1000),
     yM: numeric(source.yM, 0, 1000),
     referenceLevelDb: numeric(source.referenceLevelDb, 0, 120),

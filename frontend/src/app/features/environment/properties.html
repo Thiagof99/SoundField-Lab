@@ -1,11 +1,6 @@
 <section class="panel">
   <h2>Simulation</h2>
-  <select
-    #mode
-    aria-label="Simulation mode"
-    [value]="w.env().mode"
-    (change)="w.environment({ mode: $any(mode.value) })"
-  >
+  <select #mode aria-label="Simulation mode" [value]="w.env().mode" (change)="setMode(mode.value)">
     <option value="free">Free field · original</option>
     <option value="direct">Direct · directional + losses</option>
     <option value="reflections">Direct + first reflections</option>

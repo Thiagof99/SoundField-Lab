@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -37,6 +38,7 @@ interface Calculation {
   styleUrl: './app.scss',
 })
 export class App {
+  protected readonly version = version;
   private readonly api = inject(SoundfieldApi);
   private readonly checks = new Subject<void>();
   private readonly calculations = new Subject<CoverageRequest>();

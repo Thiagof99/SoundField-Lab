@@ -76,6 +76,7 @@ export function draw(ctx: CanvasRenderingContext2D, s: Drawing) {
     edges(poly).forEach(({ a, b }, i) => {
       dot(a, i === s.vertex);
       const m = mid(a, b);
+      if (s.stage && m.y === plot.y) m.y -= 12;
       ctx.textAlign = 'center';
       ctx.font = '11px system-ui';
       ctx.fillStyle = '#081522';
@@ -142,13 +143,18 @@ export function draw(ctx: CanvasRenderingContext2D, s: Drawing) {
       path(ctx, [active, pixel(s.listener)], false);
       ctx.stroke();
     }
-    ctx.strokeStyle = '#ffffff';
-    ctx.setLineDash([5, 4]);
     for (const b of s.trace.bounces) {
       path(ctx, [active, pixel(b), pixel(s.listener)], false);
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#101928';
+      ctx.lineWidth = 4;
       ctx.stroke();
-      dot(pixel(b), true);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
     }
+    ctx.setLineDash([]);
+    for (const b of s.trace.bounces) dot(pixel(b), true);
     ctx.restore();
   }
   drawMarkers(ctx, plot, s.speakers, s.selected, pixel(s.listener), s.level);

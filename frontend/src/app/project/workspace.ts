@@ -73,6 +73,7 @@ export class Workspace {
     return this.acoustic;
   }
   readonly session = signal(0);
+  readonly viewReset = signal(0);
   readonly editId = signal(0);
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -120,6 +121,8 @@ export class Workspace {
     this.acoustic = false;
   }
   private changed(sound: boolean) {
+    // A pending save must see even transient invalid inputs and unfinished gestures.
+    this.editId.update((n) => n + 1);
     this.dirty.set(true);
     this.pending = true;
     if (sound) {
@@ -140,7 +143,6 @@ export class Workspace {
   private sync() {
     this.canUndo.set(this.history.canUndo);
     this.canRedo.set(this.history.canRedo);
-    this.editId.update((n) => n + 1);
     this.edits.next();
   }
   environment(patch: Partial<Environment>) {
@@ -160,6 +162,7 @@ export class Workspace {
     const replaced = this.background()?.data !== value?.data;
     this.background.set(value);
     if (replaced) {
+      this.editId.update((n) => n + 1);
       this.history = new History();
       this.current = { ...this.current, background: value };
       this.dirty.set(true);
@@ -204,6 +207,7 @@ export class Workspace {
     this.background.set(p.background);
     this.prefs.set(p.preferences);
     if (sound) {
+      this.viewReset.update((n) => n + 1);
       const scene = p.layout,
         sources = this.form.controls.sources;
       while (sources.length > scene.sources.length)
@@ -227,6 +231,7 @@ export class Workspace {
       this.changes.next();
     }
     this.dirty.set(restoring);
+    this.editId.update((n) => n + 1);
     this.session.update((n) => n + 1);
     this.sync();
   }

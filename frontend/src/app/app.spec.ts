@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -204,7 +205,7 @@ describe('Coverage planner', () => {
     http.expectOne('/api/v1/health').error(new ProgressEvent('error'));
     fixture.detectChanges();
     expect(text('.status')).toContain('offline');
-    expect(text('.alert')).toContain('8080');
+    expect(text('.alert')).toContain('Wait a moment and retry');
     click('.alert button');
     ready();
     expect(text('.status')).toContain('online');
@@ -391,4 +392,26 @@ describe('Coverage planner', () => {
       vi.useRealTimers();
     }
   });
+});
+
+it('shows the package version and safe authorship links', () => {
+  TestBed.configureTestingModule({
+    imports: [App],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  });
+  const fixture = TestBed.createComponent(App);
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  expect(root.querySelector('footer')?.textContent).toContain('v' + version);
+  expect(root.querySelector('footer')?.textContent).toContain('Thiago Oliveira');
+  expect(
+    Array.from(
+      root.querySelectorAll<HTMLAnchorElement>(
+        'footer a[target="_blank"][rel~="noopener"][rel~="noreferrer"]',
+      ),
+      (a) => a.href,
+    ),
+  ).toEqual(['https://github.com/Thiagof99', 'https://github.com/Thiagof99/SoundField-Lab']);
+  TestBed.inject(HttpTestingController).expectOne('/api/v1/health').flush({ status: 'ok' });
+  TestBed.inject(HttpTestingController).expectOne('/api/v1/coverage');
 });

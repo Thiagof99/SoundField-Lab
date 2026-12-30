@@ -1,0 +1,32 @@
+name: SoundField production checks
+on:
+  pull_request:
+  push:
+    branches: [main, deploy/render-demo]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: soundfield-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate documentation links
+        run: python3 tools/check-docs.py
+      - name: Check formatting, test and build Angular and C++
+        run: docker build --pull -t soundfield:ci .
+      - name: Check the runtime on a nondefault port
+        run: |
+          set -eu
+          docker run -d --name demo --memory 512m --cpus 1 -e PORT=12000 -p 127.0.0.1:12000:12000 soundfield:ci
+          trap 'docker logs demo; docker rm -f demo' EXIT
+          node deploy/smoke.mjs http://127.0.0.1:12000

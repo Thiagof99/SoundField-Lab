@@ -68,8 +68,8 @@ void patterns()
     check(directional_loss(s,{-1,0})>23.99,"Rear loss");
     s.beam=360;near(directional_loss(s,{-1,0}),0);
     s.beam=90;
-    CoverageRequest r{{2,2},{1,1},{s,s}};
-    r.sources[1].id="b";
+    const Source second{"b", s.position, 90, 0, 90, 24};
+    CoverageRequest r{{2,2},{1,1},{s, second}};
     r.environment.mode=Mode::Direct;
     near(*calculate(r).max_db,78);
     for(auto& src:r.sources)src.enabled=false;
@@ -101,6 +101,15 @@ void mirrors()
     r.sources[0].beam=180;
     const double paths=1+2*std::pow(10.,-1.2)+std::pow(10.,-2.25);
     near(*calculate(r).max_db,90+10*std::log10(1+paths/160));
+    auto pair = r;
+    pair.sources[0].enabled = false;
+    pair.sources.push_back({"offset", {1, 1}, 90});
+    const Propagation field(pair);
+    const auto second = field.trace({3, 1}, 1);
+    check(!field.trace({3, 1}, 0).direct, "Disabled source traced");
+    check(second.direct && second.bounces.size() == 4, "Second source mirrors");
+    near(second.bounces.front().x_m, 2);
+    near(second.bounces.front().y_m, 0);
     r.environment.mode=Mode::Direct; near(*calculate(r).max_db,90);
     r.environment.mode=Mode::Reflections;r.grid={256,256};r.sources.resize(32);
     check(validate_request(r)->code==ValidationCode::ExcessiveWork,"Work bound");

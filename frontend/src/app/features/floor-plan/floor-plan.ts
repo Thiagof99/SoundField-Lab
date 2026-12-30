@@ -51,6 +51,7 @@ export class FloorPlan {
   readonly w = this.t.w;
   readonly tools = tools;
   private readonly api = inject(SoundfieldApi);
+  readonly expanded = signal(false);
   readonly paths = signal(false);
   readonly trace = signal<Trace | null>(null);
   readonly three = signal(false);
@@ -66,7 +67,9 @@ export class FloorPlan {
   private drag?: { kind: 'pan' | 'speaker' | 'listener' | 'edit'; offset: Point; index?: number };
   readonly axes = ['x', 'y'] as const;
   readonly bounds = new FormGroup({ low: new FormControl(70), high: new FormControl(90) });
-  private readonly limits = signal(this.bounds.value);
+  private readonly limits = signal(this.bounds.value, {
+    equal: (a, b) => a.low === b.low && a.high === b.high,
+  });
   readonly range = computed(() => {
     const { low, high } = this.limits();
     if (low == null || high == null || low < -2000 || high > 2000 || low >= high) return null;
@@ -90,13 +93,12 @@ export class FloorPlan {
       : null;
   });
   private readonly heatEnabled = computed(() => this.w.prefs().heat);
-  readonly image = computed(() => {
+  private readonly raster = computed(() => {
     const grid = this.coverage(),
       range = this.range();
-    return grid && grid.minDb !== null && this.heatEnabled() && range
-      ? heatmap(grid, range.low, range.high)
-      : null;
+    return grid && grid.minDb !== null && range ? heatmap(grid, range.low, range.high) : null;
   });
+  readonly image = computed(() => (this.heatEnabled() ? this.raster() : null));
   private readonly drawing = computed(() => {
     const room = this.room(),
       plot = this.plot(),
@@ -153,8 +155,12 @@ export class FloorPlan {
         this.t.choose();
         this.bounds.patchValue(this.w.prefs(), { emitEvent: false });
         this.limits.set(this.bounds.value);
-        this.view.set(home);
       });
+    });
+    effect(() => {
+      this.w.viewReset();
+      this.pointer.set(null);
+      this.view.set(home);
     });
     effect((cleanup) => {
       const data = this.asset();
@@ -247,7 +253,7 @@ export class FloorPlan {
   key(e: KeyboardEvent) {
     if (
       e.code === 'Space' &&
-      (e.type === 'keyup' || !(e.target as HTMLElement)?.closest?.('input,select,button,textarea'))
+      (e.type === 'keyup' || e.target === document.body || e.target === this.canvas().nativeElement)
     ) {
       this.space = e.type === 'keydown';
       if (this.space) e.preventDefault();

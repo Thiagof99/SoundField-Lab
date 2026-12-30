@@ -6,3 +6,21 @@ dist/
 .env.*
 *.o
 *.out
+
+# Local credentials and tool state
+.aws/
+.codex/
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Native diagnostics and out-of-tree builds
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+*.profraw
+*.profdata
+/core
+/core.[0-9]*

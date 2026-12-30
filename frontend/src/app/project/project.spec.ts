@@ -1,3 +1,5 @@
+import { ProjectBar } from './project-bar';
+import { ProjectStorage } from './storage';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { isCoverage } from '../core/api/contracts';
@@ -243,5 +245,84 @@ describe('Workspace and editing tools', () => {
     expect(gl.deleteTexture).toHaveBeenCalledWith(2);
     expect(gl.deleteBuffer).toHaveBeenCalledWith(3);
     expect(gl.deleteShader).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Project persistence ordering', () => {
+  it('keeps new edits dirty while a save is completing', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    const store = TestBed.inject(ProjectStorage);
+    vi.spyOn(store, 'save').mockResolvedValue(undefined);
+    vi.spyOn(store, 'list').mockResolvedValue([]);
+    const saving = bar.save();
+    bar.w.form.controls.rows.setValue(null);
+    await saving;
+    expect(bar.w.dirty()).toBe(true);
+    expect(bar.status()).toContain('unsaved');
+    bar.w.form.controls.rows.setValue(48);
+    const second = bar.save();
+    bar.w.begin();
+    bar.w.listen({ x: 2, y: 3 });
+    await second;
+    expect(bar.w.dirty()).toBe(true);
+    bar.w.end();
+  });
+
+  it('ignores a slow read after choosing a different example', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    vi.spyOn(TestBed.inject(ProjectStorage), 'get').mockResolvedValue(scene(1));
+    const pending = bar.open('old');
+    bar.example(3);
+    await pending;
+    expect(bar.w.name()).toEqual(scene(3).name);
+  });
+
+  it('keeps the camera when undoing a presentation change', () => {
+    const w = TestBed.inject(Workspace);
+    w.listen({ x: 5, y: 4 });
+    w.travel();
+    expect(w.viewReset()).toBe(0);
+    w.load(scene(1));
+    expect(w.viewReset()).toBe(1);
+  });
+});
+
+describe('Project notifications after switching layouts', () => {
+  it('does not label a fresh example as saved when the previous save resolves', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    const store = TestBed.inject(ProjectStorage);
+    vi.spyOn(store, 'save').mockResolvedValue(undefined);
+    vi.spyOn(store, 'list').mockResolvedValue(['project:' + bar.w.name()]);
+    const pending = bar.save();
+    bar.example(3);
+    await pending;
+    expect(bar.w.name()).toBe(scene(3).name);
+    expect(bar.status()).toBe('');
+    expect(bar.keys()).toContain('project:' + scene(0).name);
+  });
+
+  it('ignores a delayed draft save failure from the previous project', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    vi.spyOn(TestBed.inject(ProjectStorage), 'save').mockRejectedValue(new Error('Quota exceeded'));
+    const pending = bar.save(true);
+    bar.example(3);
+    await pending;
+    expect(bar.w.name()).toBe(scene(3).name);
+    expect(bar.status()).toBe('');
+  });
+
+  it('ignores a stale file read error after opening a valid example', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    const file = new File(['{}'], 'old.json');
+    Object.defineProperty(file, 'text', {
+      value: async () => {
+        throw Error('Old file read failed');
+      },
+    });
+    const pending = bar.upload(file);
+    bar.example(3);
+    await pending;
+    expect(bar.w.name()).toBe(scene(3).name);
+    expect(bar.status()).toBe('');
   });
 });
