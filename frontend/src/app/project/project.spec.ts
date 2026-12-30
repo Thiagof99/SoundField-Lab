@@ -1,3 +1,5 @@
+import { ProjectBar } from './project-bar';
+import { ProjectStorage } from './storage';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { isCoverage } from '../core/api/contracts';
@@ -243,5 +245,44 @@ describe('Workspace and editing tools', () => {
     expect(gl.deleteTexture).toHaveBeenCalledWith(2);
     expect(gl.deleteBuffer).toHaveBeenCalledWith(3);
     expect(gl.deleteShader).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Project persistence ordering', () => {
+  it('keeps new edits dirty while a save is completing', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    const store = TestBed.inject(ProjectStorage);
+    vi.spyOn(store, 'save').mockResolvedValue(undefined);
+    vi.spyOn(store, 'list').mockResolvedValue([]);
+    const saving = bar.save();
+    bar.w.form.controls.rows.setValue(null);
+    await saving;
+    expect(bar.w.dirty()).toBe(true);
+    expect(bar.status()).toContain('unsaved');
+    bar.w.form.controls.rows.setValue(48);
+    const second = bar.save();
+    bar.w.begin();
+    bar.w.listen({ x: 2, y: 3 });
+    await second;
+    expect(bar.w.dirty()).toBe(true);
+    bar.w.end();
+  });
+
+  it('ignores a slow read after choosing a different example', async () => {
+    const bar = TestBed.createComponent(ProjectBar).componentInstance;
+    vi.spyOn(TestBed.inject(ProjectStorage), 'get').mockResolvedValue(scene(1));
+    const pending = bar.open('old');
+    bar.example(3);
+    await pending;
+    expect(bar.w.name()).toEqual(scene(3).name);
+  });
+
+  it('keeps the camera when undoing a presentation change', () => {
+    const w = TestBed.inject(Workspace);
+    w.listen({ x: 5, y: 4 });
+    w.travel();
+    expect(w.viewReset()).toBe(0);
+    w.load(scene(1));
+    expect(w.viewReset()).toBe(1);
   });
 });

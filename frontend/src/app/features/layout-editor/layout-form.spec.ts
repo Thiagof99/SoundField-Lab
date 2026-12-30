@@ -78,3 +78,12 @@ describe('Layout validation', () => {
     expect(form.valid).toBe(true);
   });
 });
+
+it('matches the version 1 project identifier limit', () => {
+  const form = createLayout();
+  const id = form.controls.sources.at(0).controls.id;
+  id.setValue('a'.repeat(256));
+  expect(form.valid).toBe(true);
+  id.setValue('a'.repeat(257));
+  expect(requestFrom(form)).toBeNull();
+});

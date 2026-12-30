@@ -14,6 +14,7 @@ export class ProjectBar {
   readonly w = inject(Workspace);
   private readonly storage = inject(ProjectStorage);
   readonly scenes = scenes;
+  private readId = 0;
   readonly keys = signal<string[]>([]);
   readonly status = signal('');
   constructor() {
@@ -48,6 +49,7 @@ export class ProjectBar {
     }
   }
   private switch(p: Project, dirty = false) {
+    ++this.readId;
     if (this.w.dirty() && !confirm('Replace unsaved edits?')) return;
     this.w.load(p);
     this.w.dirty.set(dirty);
@@ -57,9 +59,13 @@ export class ProjectBar {
     this.switch(scene(i));
   }
   async open(key: string) {
+    const id = ++this.readId,
+      session = this.w.session();
     try {
-      this.switch(await this.storage.get(key), key === '@draft');
+      const p = await this.storage.get(key);
+      if (id === this.readId && session === this.w.session()) this.switch(p, key === '@draft');
     } catch {
+      if (id !== this.readId || session !== this.w.session()) return;
       this.status.set('Cannot read project. Check the saved file or browser storage.');
     }
   }
@@ -88,7 +94,9 @@ export class ProjectBar {
         if (copy) this.w.rename(p.name);
         this.w.dirty.set(false);
       }
-      this.status.set(draft ? 'Draft saved locally' : 'Saved locally');
+      if (draft || revision === this.w.editId() || !this.w.dirty())
+        this.status.set(draft ? 'Draft saved locally' : 'Saved locally');
+      else this.status.set('Earlier version saved. New changes are unsaved.');
       await this.refresh();
     } catch {
       this.status.set('Save failed. Check settings, project size and local storage quota.');
@@ -116,12 +124,15 @@ export class ProjectBar {
   }
   async upload(file: File | undefined) {
     if (!file) return;
+    const id = ++this.readId,
+      session = this.w.session();
     if (file.size > fileLimit) {
       this.status.set('Project exceeds 5 MiB.');
       return;
     }
     try {
-      this.switch(parseProject(await file.text()), true);
+      const text = await file.text();
+      if (id === this.readId && session === this.w.session()) this.switch(parseProject(text), true);
     } catch (e) {
       this.status.set(e instanceof Error ? e.message : 'Invalid file');
     }

@@ -66,6 +66,7 @@
           <label [for]="'id-' + i">Source ID</label>
           <input
             #sourceId
+            maxlength="256"
             [id]="'id-' + i"
             [formControl]="id"
             required

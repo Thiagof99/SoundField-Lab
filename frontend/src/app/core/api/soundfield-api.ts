@@ -1,8 +1,4 @@
 import type { Point } from '../../features/floor-plan/geometry';
-export interface Trace {
-  direct: boolean;
-  bounces: Point[];
-}
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, throwError } from 'rxjs';
@@ -14,6 +10,53 @@ import {
   isCoverage,
   isHealth,
 } from './contracts';
+
+export interface Trace {
+  direct: boolean;
+  bounces: Point[];
+}
+
+function point({ x, y }: Point): Point {
+  return { x, y };
+}
+
+// Imported JSON can contain extra fields even after structural validation.
+// Build the wire representation explicitly, including nested coordinates.
+function payload({ room, columns, rows, sources, environment }: CoverageRequest): CoverageRequest {
+  const request: CoverageRequest = {
+    room: { widthM: room.widthM, depthM: room.depthM },
+    columns,
+    rows,
+    sources: sources.map(({ id, xM, yM, referenceLevelDb, azimuth, beam, offAxis, enabled }) => ({
+      id,
+      xM,
+      yM,
+      referenceLevelDb,
+      azimuth,
+      beam,
+      offAxis,
+      enabled,
+    })),
+  };
+  if (environment) {
+    const { mode, boundaryLoss, polygon, surfaces } = environment;
+    request.environment = {
+      mode,
+      boundaryLoss,
+      polygon: polygon.map(point),
+      surfaces: surfaces.map(({ kind, a, b, material, loss, reflection, reflect }) => ({
+        kind,
+        a: point(a),
+        b: point(b),
+        material,
+        loss,
+        reflection,
+        reflect,
+      })),
+    };
+  }
+  return request;
+}
 
 export class ApiFailure extends Error {
   constructor(
@@ -56,7 +99,11 @@ export class SoundfieldApi {
 
   paths(request: CoverageRequest, listener: Point, sourceIndex: number): Observable<Trace> {
     return this.http
-      .post<unknown>('/api/v1/paths', { ...request, listener, sourceIndex }, { timeout: 5000 })
+      .post<unknown>(
+        '/api/v1/paths',
+        { ...payload(request), listener: point(listener), sourceIndex },
+        { timeout: 5000 },
+      )
       .pipe(
         map((raw) => {
           const data = raw as Partial<Trace> | null;
@@ -94,7 +141,7 @@ export class SoundfieldApi {
   }
 
   coverage(request: CoverageRequest): Observable<CoverageResponse> {
-    return this.http.post<unknown>('/api/v1/coverage', request, { timeout: 15000 }).pipe(
+    return this.http.post<unknown>('/api/v1/coverage', payload(request), { timeout: 15000 }).pipe(
       map((value) => {
         if (!isCoverage(value, request)) throw new Error('Invalid coverage response');
         return value;

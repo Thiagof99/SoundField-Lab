@@ -1,3 +1,4 @@
+import { scene } from '../../project/project';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -31,6 +32,25 @@ describe('SoundfieldApi', () => {
     api = TestBed.inject(SoundfieldApi);
   });
   afterEach(() => http.verify());
+
+  it('keeps imported extension fields local even on nested points', () => {
+    const p = scene(3);
+    const extra = { notes: 'private' };
+    Object.assign(p.environment, extra);
+    Object.assign(p.environment.surfaces[0].a, extra);
+    Object.assign(p.listener, extra);
+    Object.assign(p.layout.sources[0], extra);
+    const layout = { ...p.layout, environment: p.environment };
+    const coverage = api.coverage(layout).subscribe();
+    const trace = api.paths(layout, p.listener, 0).subscribe();
+    for (const route of ['coverage', 'paths']) {
+      const body = http.expectOne('/api/v1/' + route).request.body;
+      expect(JSON.stringify(body)).not.toContain('private');
+      expect(body.environment).toEqual(scene(3).environment);
+    }
+    coverage.unsubscribe();
+    trace.unsubscribe();
+  });
 
   it('makes a relative GET and checks status', async () => {
     const result = firstValueFrom(api.health());
