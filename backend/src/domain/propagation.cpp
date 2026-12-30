@@ -24,13 +24,16 @@ double directional_loss(const Source& source, Point toward)
     return source.off_axis_db*(1-std::exp2(-ratio*ratio));
 }
 
-std::optional<Point> reflection_point(Point s, Point r, Segment mirror)
+namespace {
+Point image_source(Point source, Segment mirror, Point axis)
 {
-    const auto [a,b]=mirror;
-    const auto axis=subtract(b,a);
-    if (dot(axis,axis)==0) return {};
-    const auto foot=along(mirror,dot(subtract(s,a),axis)/dot(axis,axis));
-    const auto image=along({s,foot},2);
+    const auto foot = along(mirror, dot(subtract(source, mirror.a), axis) / dot(axis, axis));
+    return along({source, foot}, 2);
+}
+
+std::optional<Point> bounce(Point image, Point r, Segment mirror, Point axis)
+{
+    const auto a = mirror.a;
     const auto ray=subtract(r,image);
     const double det=cross(ray,axis);
     if (std::abs(det)<eps) return {};
@@ -41,15 +44,45 @@ std::optional<Point> reflection_point(Point s, Point r, Segment mirror)
     return along(mirror,u);
 }
 
+} // namespace
+
+std::optional<Point> reflection_point(Point s, Point r, Segment mirror)
+{
+    const auto axis = subtract(mirror.b, mirror.a);
+    if (dot(axis, axis) == 0) return {};
+    return bounce(image_source(s, mirror, axis), r, mirror, axis);
+}
+
 Propagation::Propagation(const CoverageRequest& request) : request_(request)
 {
     const auto& env=request.environment;
+    if (env.mode == Mode::Free && env.polygon.empty() && env.surfaces.empty()) {
+        free_sources_.reserve(request.sources.size());
+        for (const auto& s : request.sources) {
+            if (s.enabled) {
+                free_sources_.push_back({s.position, std::pow(10., s.reference_level_db / 10.)});
+            }
+        }
+    }
     if (env.mode!=Mode::Reflections) return;
     const auto box=rectangle(request.room);
     const Polygon p=env.polygon.empty()?Polygon{box}:Polygon{env.polygon};
-    for (std::size_t i=0;i<p.size();++i) mirrors_.push_back({edge(p,i),env.boundary_loss_db});
-    for (const auto& o:env.surfaces)
-        if (o.kind==Kind::Wall && o.reflect) mirrors_.push_back({o.extent,o.reflection_db});
+    // Images depend only on the mirror and source. Keep their indices
+    // aligned with the borrowed request, including disabled sources.
+    mirrors_.reserve(p.size() + env.surfaces.size());
+    const auto add_mirror = [&](Segment line, double loss) {
+        const auto axis = subtract(line.b, line.a);
+        if (dot(axis, axis) == 0) return;
+        auto& mirror = mirrors_.emplace_back(Mirror{line, axis, loss, {}});
+        mirror.images.reserve(request.sources.size());
+        for (const auto& source : request.sources) {
+            mirror.images.push_back(image_source(source.position, line, axis));
+        }
+    };
+    for (std::size_t i = 0; i < p.size(); ++i) add_mirror(edge(p, i), env.boundary_loss_db);
+    for (const auto& o : env.surfaces) {
+        if (o.kind == Kind::Wall && o.reflect) add_mirror(o.extent, o.reflection_db);
+    }
 }
 
 namespace {
@@ -74,20 +107,29 @@ std::optional<double> Propagation::estimate(Point receiver) const
 {
     const auto& env = request_.environment;
     if (env.mode == Mode::Free && env.polygon.empty() && env.surfaces.empty()) {
-        return level_at(receiver, request_.sources);
+        if (free_sources_.empty()) return {};
+        // 10^((L - 20 log10(r))/10) = 10^(L/10) / r². The domain
+        // bounds keep r² <= 2e6 and the linear sum <= 32e12 here.
+        double sum = 0;
+        for (const auto& s : free_sources_) {
+            const double dx = receiver.x_m - s.position.x_m;
+            const double dy = receiver.y_m - s.position.y_m;
+            sum += s.intensity / std::max(1., dx * dx + dy * dy);
+        }
+        return 10 * std::log10(sum);
     }
-    return evaluate(receiver, request_.sources, nullptr);
+    return evaluate(receiver, 0, request_.sources.size(), nullptr);
 }
 
 Trace Propagation::trace(Point listener, std::size_t source_index) const
 {
     Trace result;
-    const auto& source=request_.sources.at(source_index);
-    evaluate(listener,{&source,1},&result);
+    evaluate(listener, source_index, 1, &result);
     return result;
 }
 
-std::optional<double> Propagation::evaluate(Point receiver, std::span<const Source> sources,
+std::optional<double> Propagation::evaluate(Point receiver, std::size_t first,
+                                            std::size_t count,
                                             Trace* trace) const
 {
     const auto& env=request_.environment;
@@ -101,7 +143,9 @@ std::optional<double> Propagation::evaluate(Point receiver, std::span<const Sour
         return db;
     };
     Energy energy;
-    for (const auto& s:sources) {
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto index = first + i;
+        const auto& s = request_.sources.at(index);
         if (!s.enabled) continue;
         const auto a=s.position;
         if (visible(poly,{a,receiver})) {
@@ -113,7 +157,7 @@ std::optional<double> Propagation::evaluate(Point receiver, std::span<const Sour
         std::array<Point,56> used{};
         auto end=used.begin();
         for (const auto& m:mirrors_) {
-            const auto point=reflection_point(a,receiver,m.line);
+            const auto point = bounce(m.images[index], receiver, m.line, m.axis);
             if (!point) continue;
             const auto p=*point;
             if (!visible(poly,{a,p}) || !visible(poly,{p,receiver})) continue;
