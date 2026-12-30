@@ -11,7 +11,7 @@ SoundField Lab estimates how loudspeaker placement changes sound coverage across
 
 ![Standard hall with two sources, the estimated coverage field and a listener at 75.16 dB](docs/assets/workspace.webp)
 
-The public demo runs on Render Free and may take a moment to start after inactivity. Screenshots show the local 1.0.0 candidate. The live build may differ. Use sample layouts when exploring the public service.
+The public demo runs on Render Free and may take a moment to start after inactivity. Use sample layouts when exploring the public service.
 
 ## Try it in one minute
 
@@ -68,7 +68,7 @@ The **Reference room** has six cell centres and one 90 dB source. The closest sa
 
 Median latency on an AMD Ryzen 7 7735HS, GCC 15.2 Release, 41 samples after five warm-ups. The baseline uses the deployment source at 6091ee0. These local measurements exclude Render and browser latency.
 
-| Workload | Before | Candidate |
+| Workload | Before | 1.0.0 |
 |---|---:|---:|
 | 160 × 96, two omnidirectional sources | 1.890 ms | 0.460 ms |
 | 160 × 96, 32 sources | 13.989 ms | 1.181 ms |

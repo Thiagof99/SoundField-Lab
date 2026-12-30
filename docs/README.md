@@ -11,7 +11,7 @@ Start with the [interactive demo and setup](../README.md) or browse the [workspa
 | Which defects and trade-offs were found? | [Code review](engineering/CODE_REVIEW.md) |
 | How do I verify a change locally? | [Tests, sanitizers, integration and accessibility](engineering/TESTING.md) |
 | How is the runtime packaged and rolled back? | [Deployment](deployment/DEPLOYMENT.md) |
-| What is in the candidate? | [Release notes](../CHANGELOG.md) |
+| What changed in 1.0.0? | [Release notes](../CHANGELOG.md) |
 
 ## Learning material
 

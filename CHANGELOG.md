@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 · Unreleased
+## 1.0.0 · 2026-12-29
 
 SoundField Lab brings a C++20 acoustic model and a browser-based room editor together in a single application. The **Directional pair**, **L-shaped room** and **Reflections** examples demonstrate how speaker orientation, visibility and one-bounce paths affect an estimated horizontal field.
 
@@ -14,7 +14,7 @@ SoundField Lab brings a C++20 acoustic model and a browser-based room editor tog
 
 - Reuse source intensities and mirror images, serialize dense results without a second array of JSON nodes and keep the heatmap through visibility changes.
 - The local two-source 160 × 96 median fell from 1.890 to 0.460 ms. See [performance results](docs/engineering/PERFORMANCE.md) for methodology, variability and limitations.
-- Filter imported metadata before HTTP requests, preserve edits made during a save, ignore outdated loads and drain accepted requests during gateway shutdown.
+- Filter imported metadata before HTTP requests, preserve edits made during a save, ignore outdated loads and notifications when switching projects, and drain accepted requests during gateway shutdown.
 - Add optional benchmarks, field comparison, browser and gateway checks, documentation link validation and CI formatting checks.
 
 ### Compatibility
