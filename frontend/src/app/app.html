@@ -3,6 +3,7 @@
     <div class="brand">
       <img src="wave.svg" alt="" width="38" height="38" /><span>SoundField <b>Lab</b></span>
     </div>
+    <app-project-bar />
     <div class="toolbar">
       <button
         type="button"
@@ -25,11 +26,10 @@
 </header>
 
 <main class="wrap">
-  <app-project-bar />
   <div class="intro">
     <div>
       <h1>Coverage planner</h1>
-      <p>Drag speakers to reposition them. Click the plan to move the listener.</p>
+      <p>Drag speakers. Tap the map to move the listener.</p>
     </div>
     <div class="actions">
       <button class="secondary" type="button" (click)="reset(true)">6 × 2 m example</button>
@@ -52,8 +52,10 @@
   </div>
   @if (w.message() || w.problem()) {
     <div class="alert" role="alert">
-      {{ w.message() || w.problem()
-      }}<button type="button" (click)="w.message.set('')">Dismiss</button>
+      {{ w.message() || w.problem() }}
+      @if (w.message()) {
+        <button type="button" (click)="w.message.set('')">Dismiss</button>
+      }
     </div>
   }
   @if (error()) {
@@ -77,11 +79,24 @@
       <div class="panel-head">
         <app-icon name="wave" />
         <h2 id="results">Floor plan</h2>
-        <span class="state" role="status" [class.stale]="stale() && !loading()">
+        <span class="mode">{{
+          w.env().mode === 'free'
+            ? 'Free field'
+            : w.env().mode === 'direct'
+              ? 'Direct'
+              : 'Reflections'
+        }}</span>
+        <span
+          class="state"
+          role="status"
+          [class.stale]="(stale() || invalid() || error()) && !loading()"
+        >
           @if (invalid()) {
             Check inputs
           } @else if (loading()) {
             Calculating…
+          } @else if (error() && !last()) {
+            Unavailable
           } @else if (stale()) {
             <app-icon name="info" />Out of date
           } @else if (last()) {
@@ -111,11 +126,20 @@
       }
     </section>
   </div>
-  <footer>
-    <app-icon name="info" />Estimated levels on a horizontal plane. Reflections are optional and
-    limited to one bounce. This model is not calibrated for safety assessments.
-  </footer>
 </main>
+<footer class="wrap">
+  <span
+    >© 2026
+    <a href="https://github.com/Thiagof99" target="_blank" rel="noopener noreferrer"
+      >Thiago Oliveira</a
+    ></span
+  >
+  <span>SoundField Lab v{{ version }}</span>
+  <a href="https://github.com/Thiagof99/SoundField-Lab" target="_blank" rel="noopener noreferrer">
+    <app-icon name="repository" />GitHub repository
+  </a>
+  <span>Educational estimates on a horizontal plane. Uncalibrated for safety assessments.</span>
+</footer>
 <dialog #guide aria-labelledby="guide-title">
   <div class="panel-head">
     <h2 id="guide-title">Quick guide</h2>
@@ -125,40 +149,37 @@
   </div>
   <ol>
     <li>
-      Set the room dimensions in metres. Columns run left to right and rows run top to bottom.
+      <b>Explore a room.</b> The colour map estimates sound levels in dB. Open Projects and choose
+      Directional pair, L-shaped room or Reflections.
     </li>
     <li>
-      Position each source from the top-left corner. Its reference level is the estimated level at
-      one metre.
+      <b>Move a speaker.</b> Drag a marker or edit its X and Y coordinates in metres from the top
+      left. Drag the gold handle to aim it. Select Direct under Simulation for directional sound.
     </li>
     <li>
-      Use Place speaker to add one on the plan. Select a speaker to drag or delete it. Coverage
-      updates automatically after edits. Calculate coverage runs it immediately.
+      <b>Listen anywhere.</b> Tap the plan or edit the listener coordinates. The estimate blends
+      adjacent cells. A dash means no data. Zero is a valid level.
     </li>
     <li>
-      Click or drag the crosshair to measure an interpolated estimate. The nearest cell centre is
-      used at each wall. A dim field shows the previous calculation.
+      <b>Shape the room.</b> Set its dimensions, choose Room, mark corners and select Close room.
+      Walls and boxes take two points. For a column choose the centre and rim.
     </li>
     <li>
-      Adjust Min dB and Max dB to change the colours. Values outside this range use the nearest end
-      colour.
+      <b>Trace a plan.</b> Import a PNG or JPEG in Reference image. Mark two points and enter the
+      known distance to set the scale.
     </li>
     <li>
-      Use Projects for examples and local files. Click a speaker to edit dispersion or drag the gold
-      handle. Select Direct or Reflections for advanced acoustics.
+      <b>See reflections.</b> Under Simulation choose Direct + first reflections. Select a speaker
+      and enable Paths. Solid lines show direct sound and dashes show a single bounce.
     </li>
     <li>
-      Pan with Space or the middle mouse button. Wheel or pinch to zoom. Draw room vertices and
-      close the outline. Walls and boxes use two points. Edit selected objects in the sidebar.
+      <b>Inspect coverage.</b> Scroll or pinch to zoom, use Pan to move and choose View 3D for the
+      same horizontal field. Min and Max adjust colours. A dim field shows the last calculation
+      while inputs change.
     </li>
     <li>
-      Under Reference image, import a PNG or JPEG and mark a known distance. Trace over it with the
-      heatmap off. 3D shows the same horizontal calculation.
+      <b>Keep your work.</b> Save stores the project in this browser. Use Projects → Export JSON for
+      a portable copy. Undo and redo work outside text inputs.
     </li>
-    <li>
-      Enable Paths and select a speaker to inspect the direct path (solid) and first reflections
-      (dashed). Use Listener for a measurement near a speaker. Use the gold handle for rotation.
-    </li>
-    <li>A dash means no source data. Zero and negative values are valid levels in dB.</li>
   </ol>
 </dialog>

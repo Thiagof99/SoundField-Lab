@@ -13,7 +13,14 @@ import { ProjectStorage } from './storage';
 export class ProjectBar {
   readonly w = inject(Workspace);
   private readonly storage = inject(ProjectStorage);
-  readonly scenes = scenes;
+  readonly examples = scenes.slice(0, 5);
+  readonly descriptions = [
+    'Compare two omnidirectional speakers.',
+    'Check six samples in a 6 × 2 m room.',
+    'Rotate a narrow beam with the gold handle.',
+    'Explore a concave outline, wall and obstacle.',
+    'Select the speaker and turn on Paths.',
+  ];
   private readId = 0;
   readonly keys = signal<string[]>([]);
   readonly status = signal('');

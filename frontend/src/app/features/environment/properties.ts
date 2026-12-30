@@ -11,6 +11,10 @@ import { materials } from '../../project/project';
   styleUrl: './properties.scss',
 })
 export class Properties {
+  setMode(mode: string) {
+    if (mode === 'free' || mode === 'direct' || mode === 'reflections')
+      this.w.environment({ mode });
+  }
   readonly length = distance;
   editEnd(end: 'a' | 'b', axis: 'x' | 'y', field: HTMLInputElement) {
     const obj = this.t.active()!;

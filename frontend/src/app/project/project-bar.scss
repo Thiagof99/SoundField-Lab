@@ -6,7 +6,9 @@ div {
   flex-wrap: wrap;
 }
 :host {
-  margin-top: 14px;
+  min-width: 0;
+  flex: 1;
+  justify-content: center;
 }
 button,
 input {
@@ -26,8 +28,8 @@ span {
 }
 dialog {
   color: inherit;
-  width: min(440px, 93vw);
-  padding: 22px;
+  width: min(480px, 94vw);
+  padding: 0 18px 16px;
 }
 dialog::backdrop {
   background: #040b17bc;
@@ -41,5 +43,73 @@ h3 {
 }
 dialog > button {
   margin: 6px 0;
+  flex-direction: column;
+  align-items: start;
+  gap: 1px;
+  text-align: left;
   width: 100%;
+}
+
+.name {
+  position: relative;
+  margin: 0;
+  flex: 0 1 190px;
+  min-width: 0;
+}
+.name input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 22px;
+}
+.name span {
+  position: absolute;
+  right: 8px;
+  color: #ffcd74;
+}
+.library {
+  color: var(--accent);
+  border-color: #397185;
+  background: #112d3b;
+}
+dialog button:enabled:hover {
+  border-color: var(--accent);
+  background: #172c3b;
+}
+.dialog-head {
+  position: sticky;
+  top: 0;
+  padding: 14px 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+:host > span:not(:empty) {
+  max-width: 210px;
+}
+:host > span:empty {
+  display: none;
+}
+@media (max-width: 1100px) {
+  :host {
+    flex-basis: 100%;
+    justify-content: start;
+  }
+}
+@media (max-width: 580px) {
+  :host {
+    gap: 5px;
+  }
+  button,
+  input {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .name {
+    flex: 1 0 calc(100% - 140px);
+  }
+  dialog button {
+    max-width: 100%;
+  }
+  dialog {
+    padding-inline: 12px;
+  }
 }
