@@ -4,7 +4,7 @@ ENV NG_BUILD_MAX_WORKERS=1 GOMAXPROCS=1 VITEST_MAX_WORKERS=1 CI=true
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-RUN npm test && npm run build -- --configuration production
+RUN npm run format:check && npm test && npm run build -- --configuration production
 
 # Copy the UI first to keep memory-heavy compilers from running together.
 FROM debian:bookworm-slim AS native
@@ -23,6 +23,7 @@ WORKDIR /app
 ENV PORT=10000 NODE_ENV=production
 COPY --from=native /build/soundfield_server ./
 COPY --from=native /web/ ./public/
+COPY --from=ui /ui/dist/soundfield-lab/3rdpartylicenses.txt ./
 COPY deploy/server.mjs ./
 USER node
 EXPOSE 10000

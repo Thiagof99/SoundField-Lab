@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build Angular, run unit tests and compile C++ with CTest
+      - name: Validate documentation links
+        run: python3 tools/check-docs.py
+      - name: Check formatting, test and build Angular and C++
         run: docker build --pull -t soundfield:ci .
       - name: Check the runtime on a nondefault port
         run: |

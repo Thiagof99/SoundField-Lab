@@ -11,6 +11,7 @@
 !backend/tests/**
 !frontend/
 !frontend/angular.json
+!frontend/.prettierrc
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/tsconfig*.json
