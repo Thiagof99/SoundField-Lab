@@ -115,9 +115,13 @@ function stop(code) {
   if (stopping) return;
   stopping = true;
   process.exitCode = code;
-  server.close();
-  server.closeAllConnections();
-  backend.kill('SIGTERM');
+  // Keep loopback alive until accepted requests finish. Bound drain time
+  // even for clients still uploading when the platform sends SIGTERM.
+  server.close(() => backend.kill('SIGTERM'));
+  setTimeout(() => {
+    server.closeAllConnections();
+    backend.kill('SIGTERM');
+  }, 3500).unref();
   setTimeout(() => process.exit(code), 4000).unref();
 }
 process.once('SIGTERM', () => stop(0));
@@ -129,7 +133,7 @@ for (let i = 0; i < 80 && !stopping; i++) {
   try {
     const r = await fetch(origin + '/api/v1/health', { signal: AbortSignal.timeout(500) });
     if (r.ok && (await r.json()).status === 'ok') {
-      server.listen(port, '0.0.0.0', () => console.log('SoundField Lab listening on', port));
+      server.listen(port, process.argv.includes('--local') ? '127.0.0.1' : '0.0.0.0', () => console.log('SoundField Lab listening on', port));
       break;
     }
   } catch { /* Cold start. */ }
