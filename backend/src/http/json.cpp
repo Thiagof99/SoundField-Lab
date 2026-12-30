@@ -4,6 +4,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <charconv>
 #include <optional>
 #include <system_error>
@@ -153,18 +154,32 @@ CoverageRequest parse_request(std::string_view body, Target* target)
 
 std::string serialize_result(const CoverageResult& result)
 {
-    Json::array_t values;
-    values.reserve(result.values_db.size());
-    for (const auto& level : result.values_db) {
-        values.push_back(nullable(level));
-    }
-
     Json output = {{"columns", result.grid.columns}, {"rows", result.grid.rows},
                    {"minDb", nullable(result.min_db)}, {"maxDb", nullable(result.max_db)},
                    {"model", result.mode==Mode::Direct ? "direct-v1" :
                              result.mode==Mode::Reflections ? "reflections-v1" : "free-field-incoherent-v1"}};
-    output["valuesDb"] = std::move(values);
-    return output.dump();
+    // Only the dense numeric array skips the JSON tree. to_chars emits
+    // locale-independent, round-trippable numbers for finite domain values.
+    std::string body = output.dump();
+    body.pop_back(); // Continue the nonempty object before its closing brace.
+    body.reserve(body.size() + 16 + 20 * result.values_db.size());
+    body += R"(,"valuesDb":[)";
+    std::array<char, 32> digits;
+    bool first = true;
+    for (const auto level : result.values_db) {
+        if (!first) body += ',';
+        first = false;
+        if (!level) {
+            body += "null";
+            continue;
+        }
+        const auto [end, error] = std::to_chars(digits.data(), digits.data() + digits.size(),
+                                                *level, std::chars_format::general);
+        if (error != std::errc{}) throw std::system_error(std::make_error_code(error));
+        body.append(digits.data(), end);
+    }
+    body += "]}";
+    return body;
 }
 
 std::string serialize_trace(const Trace& trace)

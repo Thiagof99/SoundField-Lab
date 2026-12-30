@@ -52,7 +52,7 @@ if(BUILD_TESTING)
 
     if(SOUNDFIELD_BUILD_SERVER)
         add_executable(soundfield_http_test tests/http_test.cpp)
-        target_link_libraries(soundfield_http_test PRIVATE soundfield_http nlohmann_json)
+        target_link_libraries(soundfield_http_test PRIVATE soundfield_http soundfield_core nlohmann_json)
         soundfield_configure_target(soundfield_http_test)
         add_test(NAME backend_http COMMAND soundfield_http_test)
         set_tests_properties(backend_http PROPERTIES TIMEOUT 30)

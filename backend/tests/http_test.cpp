@@ -1,4 +1,5 @@
 #include "http/routes.hpp"
+#include "http/json.hpp"
 
 #include <httplib.h>
 #include <nlohmann/json.hpp>
@@ -56,6 +57,16 @@ void successful_requests(httplib::Client& client)
 {
     require(response_json(client.Get("/api/v1/health"), 200) == Json{{"status", "ok"}},
             "Unexpected health response");
+
+    soundfield::CoverageResult mixed;
+    mixed.grid = {4, 1};
+    mixed.values_db = {0., std::nullopt, -1234.56789012345, 1.23456789012345e-14};
+    mixed.min_db = mixed.values_db[2];
+    mixed.max_db = mixed.values_db[3];
+    const auto values = Json::parse(soundfield::http::serialize_result(mixed)).at("valuesDb");
+    require(values.size() == 4 && values[0] == 0 && values[1].is_null()
+            && values[2].get<double>() == *mixed.min_db && values[3].get<double>() == *mixed.max_db,
+            "Mixed JSON values lost precision");
 
     auto input = example();
     const auto output = response_json(client.Post(path, input.dump(), "Application/JSON; charset=utf-8"), 200);
